@@ -17,13 +17,10 @@ W, H = 1200, 675
 
 # (group label, [(series, value, shown text)]); series: ours | tq | stock
 PANELS = [
-    ("vs stock vLLM", "thinking on, default sampling",  # results/stock-fp8-mtp3-ctx32k, i03-dflash2-all-full
-     [("1 user", [("stock", 140, "140"), ("ours", 313, "313")]),
+    ("vs stock vLLM", "same card, thinking on",  # results/stock-fp8-mtp3-ctx32k, results/i03-dflash2-all-full
+     [("1 user, sampling", [("stock", 140, "140"), ("ours", 313, "313")]),
+      ("1 user, greedy", [("stock", 153, "153"), ("ours", 336, "336")]),
       ("8 users", [("stock", 270, "270"), ("ours", 815, "815")])]),
-    ("vs tqLLM 2.0.0", "thinking off, same card and client",  # results/x01-vs-tqllm
-     [("1 user, greedy", [("tq", 272, "272"), ("ours", 385, "385")]),
-      ("1 user, sampling", [("tq", 155, "155"), ("ours", 357, "357")]),
-      ("8 users", [("tq", 160, "160"), ("ours", 707, "707")])]),
 ]
 NAMES = {"ours": "qwen4-fast", "tq": "tqLLM 2.0.0", "stock": "stock vLLM"}
 THEMES = {  # validated with the dataviz palette checker: categorical slots 1-3, light and dark steps
@@ -33,7 +30,7 @@ THEMES = {  # validated with the dataviz palette checker: categorical slots 1-3,
              "ours": "#338ced", "tq": "#e76624", "stock": "#00a888"},
 }
 X0, X1, VMAX = 250, 1090, 900          # bar start, bar end at VMAX tok/s
-BAR, INNER, GROUP, HEAD = 22, 4, 14, 50
+BAR, INNER, GROUP, HEAD = 36, 6, 40, 70
 TITLE = "Qwen4-35B-A3B on one RTX 6000 Ada"
 SUB = "Decode tok/s, higher is better. Same 8 prompts, 1,024 tokens each. 8 users: end-to-end sum."
 FOOT = "github.com/extra2byte/qwen4-fast  ·  raw log for every number"
@@ -67,7 +64,7 @@ def svg(theme):
     t = THEMES[theme]
     items, y_end = layout()
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
-           f'aria-label="{TITLE}: qwen4-fast against stock vLLM and tqLLM 2.0.0">',
+           f'aria-label="{TITLE}: qwen4-fast against stock vLLM">',
            "<style>",
            "text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}",
            ".bar{transform-box:fill-box;transform-origin:left center;animation:grow 1.1s cubic-bezier(.2,.8,.2,1) both}",
@@ -80,7 +77,7 @@ def svg(theme):
            f'<text x="48" y="62" font-size="34" font-weight="700" fill="{t["text"]}">{TITLE}</text>',
            f'<text x="48" y="96" font-size="19" fill="{t["muted"]}">{SUB}</text>']
     lx = 48
-    for s in ("ours", "tq", "stock"):
+    for s in ("ours", "stock"):
         out.append(f'<rect x="{lx}" y="122" width="16" height="16" rx="4" fill="{t[s]}"/>')
         out.append(f'<text x="{lx + 24}" y="136" font-size="18" fill="{t["text"]}">{NAMES[s]}</text>')
         lx += 24 + 11 * len(NAMES[s]) + 36
@@ -129,7 +126,7 @@ def frame(theme, ts, scale=1):
     d.text((48 * S, 34 * S), TITLE, font=font(32 * S, True), fill=t["text"])
     d.text((48 * S, 80 * S), SUB, font=font(17 * S), fill=t["muted"])
     lx = 48
-    for s in ("ours", "tq", "stock"):
+    for s in ("ours", "stock"):
         d.rounded_rectangle([lx * S, 122 * S, (lx + 16) * S, 138 * S], radius=4 * S, fill=t[s])
         d.text(((lx + 24) * S, 119 * S), NAMES[s], font=font(17 * S), fill=t["text"])
         lx += 24 + int(d.textlength(NAMES[s], font=font(17 * S)) / S) + 36
