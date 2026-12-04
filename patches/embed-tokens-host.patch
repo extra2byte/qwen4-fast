@@ -1,0 +1,106 @@
+# [q4fast] embed-tokens-host: --cpu-offload-params embed_tokens keeps the Qwen4 input embedding in pinned host memory
+# Why: embed_tokens is 248320 x 2048 bf16, 0.95 GiB of device memory, and a
+# step reads one row of it per token. The UVA offloader can serve such a
+# parameter from pinned host memory, but it only ever sees the decoder layers
+# (make_layers) and the towers (_mark_tower_model): --cpu-offload-gb with
+# --cpu-offload-params embed_tokens offloads nothing, because the table is
+# built outside both. The n-gram table of the same model already lives in
+# pinned host memory and is read through UVA.
+# What: Qwen4ExpModel routes embed_tokens to the offloader when it is a
+# UVAOffloader whose cpu_offload_params names the table and UVA is in use:
+#   --cpu-offload-gb 1 --cpu-offload-params embed_tokens
+# A byte budget without params keeps going to the decoder layers as before,
+# and without UVA the table stays on the device (the offloader's fallback would
+# copy the whole module to the device on every forward). The MTP drafter uses
+# the target's module, so it reads the same host table. No flags: nothing
+# changes.
+# How checked (CPU only, sm_89 platform stand-in): the target built on the meta
+# device with the 24 GB recipe's arguments: without flags nothing reaches an
+# offloader; with the two flags wrap_modules is called for
+# model.language_model.model.embed_tokens before the 40 layers and targets()
+# selects only embed_tokens.weight; with UVA disabled, with a budget alone, or
+# with other params the table is not routed. Not checked: everything that needs
+# a GPU: that the table loads through the UVA view, the embedding lookup inside
+# CUDA graphs, and step time.
+# Since run on a GPU (one RTX 6000 Ada, 48 GB; no 24 GB card has run it; device memory
+# sampled every 250 ms from before the start): with the four low-memory patches the
+# peak including load is 23.16 GiB text only (results/m01-fit24-load-patches) and
+# 23.19 GiB with the vision tower, image requests and a 14k-token prompt
+# (results/m05-fit24-vision); without them the load peaked at 24.85 GiB. Result directories are those of the qwen4-fast repository.
+#
+# Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
+#   patch -p1 --fuzz 0 -d <site-packages>
+# The files it changes are part of vLLM (Apache-2.0); this patch is offered under the same licence.
+diff --git a/vllm/models/qwen4_exp/nvidia/model.py b/vllm/models/qwen4_exp/nvidia/model.py
+index 0a8f56e..f9e5a89 100644
+--- a/vllm/models/qwen4_exp/nvidia/model.py
++++ b/vllm/models/qwen4_exp/nvidia/model.py
+@@ -14,6 +14,7 @@ from vllm.config import VllmConfig
+ from vllm.config.kernel import NATIVE_MEGA_MOE_BACKENDS
+ from vllm.distributed import get_pp_group
+ from vllm.forward_context import get_forward_context, is_forward_context_available
++from vllm.logger import init_logger
+ from vllm.model_executor.layers.fusion.fused_act_quant import maybe_fused_act_quant
+ from vllm.model_executor.layers.fusion.mm_input_norm import build_mm_input_norm
+ from vllm.model_executor.layers.logits_processor import LogitsProcessor
+@@ -77,6 +78,7 @@ from vllm.model_executor.models.utils import (
+     maybe_fuse_shared_experts,
+     maybe_prefix,
+ )
++from vllm.model_executor.offloader import UVAOffloader, get_offloader
+ from vllm.models.common.ops.sequence_parallel import (
+     sp_all_gather,
+     sp_padding_mask,
+@@ -104,6 +106,8 @@ from .ops.cute_dsl.hc_down_silu import request_hc_down_silu_warmup
+ from .ple_layer import Qwen4ExpPLELayer
+ from .qsa import Qwen4ExpQSAAttention
+ 
++logger = init_logger(__name__)
++
+ # Transformers v5.18 renamed `qwen_sparse_attention` to `indexed_attention`
+ # TODO: Delete qwen_... once Transformers 5.18.0 is the minimum required version.
+ _QSA_LAYER_TYPES = ("qwen_sparse_attention", "indexed_attention")
+@@ -509,6 +513,35 @@ class Qwen4ExpMixtureOfExperts(MixtureOfExperts):
+             moe.experts.update_expert_map()
+ 
+ 
++def _maybe_offload_embed_tokens(embed_tokens: nn.Module, prefix: str) -> None:
++    """Keep the input embedding table in pinned host memory when
++    `--cpu-offload-params` names it (`--cpu-offload-gb 1 --cpu-offload-params
++    embed_tokens`).
++
++    A step reads one row of the table per token, so the device copy of
++    vocab x hidden bf16 buys nothing a UVA read of those rows does not. The
++    offloader only sees the decoder layers (`make_layers`) and the towers, so
++    the table is routed to it here. Only when it is named: a byte budget alone
++    keeps going to the decoder layers, as before. Only with UVA: the offloader's
++    fallback copies every parameter of a module to the device on each forward.
++    """
++    offloader = get_offloader()
++    name = f"{prefix}.embed_tokens" if prefix else "embed_tokens"
++    if not (
++        isinstance(offloader, UVAOffloader)
++        and offloader.cpu_offload_params
++        and offloader.targets(f"{name}.weight")
++    ):
++        return
++    if not offloader.uva_offloading:
++        logger.warning_once(
++            "--cpu-offload-params names embed_tokens, but UVA is unavailable or "
++            "disabled: the embedding table stays in device memory."
++        )
++        return
++    offloader.wrap_modules(iter([embed_tokens]), prefix=name)
++
++
+ class Qwen4ExpModel(nn.Module, EagleModelMixin):
+     # EagleModelMixin: `aux_hidden_state_layers` holds the layers whose
+     # attention input the forward returns as aux hidden states. A drafter's
+@@ -553,6 +586,7 @@ class Qwen4ExpModel(nn.Module, EagleModelMixin):
+             self.embed_tokens = VocabParallelEmbedding(
+                 self.vocab_size, config.hidden_size
+             )
++            _maybe_offload_embed_tokens(self.embed_tokens, prefix)
+         else:
+             self.embed_tokens = PPMissingLayer()
+ 

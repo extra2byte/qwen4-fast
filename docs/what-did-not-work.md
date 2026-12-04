@@ -21,44 +21,85 @@ established.
 |---|---|---|
 | Output head as int4 at load time (`int4_per_group_32_asym`) | An `AssertionError` in Marlin's `transform_w_s`: the load-time head hands Marlin a plain tensor where it expects a vLLM parameter. The traceback was not kept in the repository; the folder holds the [configuration](../results/p01-FAILED-int4-head/env.txt) only. | Fixed by [lm-head-int4-sm89.patch](../patches/lm-head-int4-sm89.patch). The int4 head runs in [p10](../results/p10-fast4bit-head-int4/bench.txt) and every later run. |
 
-## A 24 GB budget: not shown to fit
+## A 24 GB budget: what failed on the way
 
-Emulated on the 48 GB card with `--gpu-memory-utilization`. This tests memory only, on the same sm_89 code
-paths as an RTX 4090. No 24 GB card has been tried.
+All of this is from the 48 GB card, on the same sm_89 code paths as an RTX 4090. No 24 GB card has been
+tried. A 24 GB card reports 24,564 MiB, 23.99 GiB. Memory figures called "peak" are `nvidia-smi` used
+memory sampled every 250 ms from before the start (`scripts/memtrace_run.sh`), minus the 3,142 MiB that
+other processes held, which is the first value of every trace.
+
+### Under a `--gpu-memory-utilization` setting
 
 | budget | settings | result | evidence |
 |---|---|---|---|
 | 23.0 GiB | `fast-4bit.env`, 32k context, default slots, vision on | "No available memory for the cache blocks" | [error](../results/p07-FAILED-24gb-budget/error.txt) |
 | 23.0 GiB | the same at 16k context (a) | 0.2 GiB left for the KV cache, 0.53 GiB needed | [error](../results/p08-FAILED-24gb/error.txt) |
 | 23.7 GiB | the same at 8k context (a) | 0.41 GiB left, 0.47 GiB needed | [error](../results/p09-FAILED-24gb/error.txt) |
-| 23.0 GiB | `fast-24gb.env`: int4 head, 16k context, 4 slots, text only | starts, 256.6 / 277.2 tok/s (screening), with a KV pool of 21,005 tokens: one 16k request, not four | [p11](../results/p11-head-int4-24gb-budget/server.log) |
-| 23.0 GiB | the same through the built image, plus the calibrated head and fused kernels | starts, 274.7 / 297.8 tok/s (screening), KV pool 21,425 tokens; memory traced | [j01](../results/j01-24gb-patched-image/server.log), [trace](../results/j01-24gb-memtrace.txt) |
+| 23.0 GiB | the first `fast-24gb.env` (b): int4 head, 16k context, 4 slots, text only | starts, 256.6 / 277.2 tok/s (screening), with a KV pool of 21,005 tokens: one 16k request, not four. Memory was not traced. | [p11](../results/p11-head-int4-24gb-budget/server.log) |
+| 23.0 GiB | the same through the built image, plus the calibrated head and fused kernels | starts, 274.7 / 297.8 tok/s (screening), KV pool 21,425 tokens, but the trace peaks at 24.85 GiB during load: more than the card has | [j01](../results/j01-24gb-patched-image/server.log), [trace](../results/j01-24gb-memtrace.txt) |
 
 (a) These folders hold only the error message. That the runs also used 4 request slots and text only is
 from the notes of the day, not from a committed file.
 
+(b) Not the recipe of that name today, which keeps vision and has 2 slots. The settings of p11 and j01
+are in their `env.txt`.
+
 The int4 head brings "Model loading took" from 22.55 GiB ([p05](../results/p05-dense4bit-experts-mxfp4/server.log))
 to 21.61 GiB ([p10](../results/p10-fast4bit-head-int4/server.log)); part of that is the drafter's separate
 4-bit copy of the head, which the int4-head recipes no longer load. Text only brings it to 20.76 GiB
-(p11). That was enough to start under the 23.01 GiB setting, but not to show a fit:
+(p11). That was enough to start under the 23.01 GiB setting, and the start was first read as "fits".
+It did not show that:
 
-- After warm-up vLLM sized the KV cache in p11 to 50 blocks, 0.68 GiB, 21,005 tokens, which it reports as
-  fitting the 23.01 GiB setting (its first estimate of 1.15 GiB was cut back). That is 1.28 requests of
-  16,384 tokens: one request, not four. j01 has 51 blocks, 0.69 GiB, 21,425 tokens.
-- The setting limits what vLLM plans to use, not what the process takes from the card. After the runs
-  `nvidia-smi` showed 26,969 MiB (p11) and 26,951 MiB (j01) in use. With the 3,142 MiB that other processes
-  held around the j01 run (assumed for p11, whose folder does not record it) that is about 23.3 GiB for
-  the server, against 23.99 GiB on a 24,564 MiB card before anything else uses it.
-- The j01 trace is 982 bare numbers with no header or timestamps, and no script in the repository writes
-  it. Read as `nvidia-smi` used memory in MiB during the j01 run (first and last value 3,142, last level
-  equal to j01's `gpu_after.txt`), it reaches 28,593 for one sample early in the run, then moves between
-  24,405 and 27,205 and ends at 26,887-26,951. Above the baseline that is a peak of 24.9 GiB, a later
-  maximum of 23.5 GiB and a final 23.2-23.3 GiB. Which start-up phase the peak belongs to cannot be read
-  from the file, and whether the server gets by with less when the limit is physical is not known.
+- **The setting limits what vLLM plans, not what the process takes.** p11 and j01 passed vLLM's own
+  accounting (in p11 a KV cache of 50 blocks, 0.68 GiB, cut back from a first estimate of 1.15 GiB to
+  stay inside 23.01 GiB). After the runs `nvidia-smi` showed 26,969 MiB (p11) and 26,951 MiB (j01) in
+  use, about 23.3 GiB above the baseline (assumed for p11, whose folder does not record it).
+- **The peak is during load, where the setting does nothing.** The j01 trace (982 bare numbers,
+  the same form `scripts/memtrace_run.sh` writes now) reaches 28,593 MiB for one sample at sample
+  169, which is 24.85 GiB above the baseline, then moves between 24,405 and 27,205 and ends at
+  26,887-26,951. The trace has no timestamps. The headers of
+  [low-memory-load.patch](../patches/low-memory-load.patch),
+  [lm-head-host-staging.patch](../patches/lm-head-host-staging.patch) and
+  [mtp-borrows-target-tables.patch](../patches/mtp-borrows-target-tables.patch) assign its steps to the
+  loader: sources of the converted layers left in the allocator's cache, the 16-bit output head placed
+  on the device to be read once (the 24.85 GiB sample), and two tables the drafter builds and then
+  throws away. On a card that ends at 23.99 GiB that sample is an out-of-memory error. The 23.3 GiB read
+  after the run understated what a 24 GB card has to hold by about 1.5 GiB.
+- **So a smaller KV cache, the first thing left to try in the earlier version of this page, could not
+  have been enough.** The KV cache is reserved after the weights are loaded; the 24.85 GiB came before.
 
-Not tried: a smaller KV cache set with `--kv-cache-memory`, a context below 16k together with the int4
-head, `embed_tokens` kept in host memory (0.95 GiB in the [weight audit](../results/audit_fp8.txt)), and
-the DFlash2 recipe, which loads 23.1 GiB.
+### With the load patches, traced
+
+The four patches after `hc-fused-sm89` in [patches/series](../patches/series) lower the load peak and
+keep the input embedding (0.95 GiB) in pinned host memory. With them the text-only settings peaked at
+23.16 GiB, load included ([m01](../results/m01-fit24-load-patches/server.log),
+[trace](../results/m01-fit24-load-patches-memtrace.txt)). Turning vision back on took four more tries,
+and the text recipe one:
+
+| run | settings | result | evidence |
+|---|---|---|---|
+| m02 | vision on, 4 slots, 1 GiB KV pool, drafter experts 4-bit | Peak 24.10 GiB (27,823 MiB on the card) for about 5 s, about 50 s after the start; 23.15 GiB while serving. Over the card at start-up. | [log](../results/m02-fit24-vision/server.log), [trace](../results/m02-fit24-vision-memtrace.txt) |
+| m03 | the same with a 0.75 GiB KV pool and the drafter's experts back at FP8 | Peak 24.56 GiB (28,289 MiB) at the same point; 23.24 GiB while serving. The smaller pool changed nothing at the peak, which comes before the pool is reserved: the log line before it is the multimodal profiling pass ("profiled with 1 image items of the maximum feature size"). | [log](../results/m03-fit24-vision/server.log), [trace](../results/m03-fit24-vision-memtrace.txt) |
+| m04 | m03 plus `--skip-mm-profiling` | The start-up peak is gone: 21.88 GiB in the first 100 s. Then 23.55 GiB during warm-up, 23.24 GiB during the benchmark and 23.75 GiB in the last 3 s of the trace, which leaves 0.24 GiB of a 24 GB card. By the notes of the day that last step is a 2048x1536 image request; the folder does not record the request. | [log](../results/m04-fit24-vision-noprofile/server.log), [trace](../results/m04-fit24-vision-memtrace.txt) |
+| n02a | `fast-24gb-text.env` with a 1.4 GiB KV pool (71,810 tokens) | Peak 23.53 GiB, 0.46 GiB below the card. Cut back to 1.1 GiB. | [fit.md](../results/n02a-fit-check-text-1.4GiB-pool/fit.md) |
+
+What these runs corrected:
+
+- m03 answered m02's peak with a smaller KV pool. The peak was at start-up and had nothing to do with
+  the pool: with vision on, vLLM profiles the vision tower with one image of the largest size, and in
+  both logs the KV cache is reserved more than a minute after that line.
+- `--kv-cache-memory-bytes` switches vLLM's budget off altogether: the logs of m02 to m05 say "This does
+  not respect the gpu_memory_utilization config". These runs had `GPU_UTIL=0.5` in their `env.txt`; it
+  did nothing. From there on the trace was the only measure of a fit.
+- A level while serving text is not the peak while serving. m04 sat at 23.24 GiB through the benchmark
+  and went 0.5 GiB higher at the end of its trace.
+
+Not tried: any 24 GB card, any card that is not sm_89, a context below 16k, more than one image per
+request, video input, and the DFlash2 recipe, which loads 23.1 GiB. What a desktop session or a real 24 GB
+card's driver takes out of the remaining 0.75 GiB is not measured.
+
+What did work is in the README under [24 GB cards](../README.md#24-gb-cards): two recipes that peak at
+23.2 GiB on the 48 GB card, load and image requests included, and are still to be run on a 24 GB card.
 
 ## Ran, and lost or made no difference
 

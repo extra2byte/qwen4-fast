@@ -1,0 +1,2 @@
+STEP two streams: 1024 tokens in 3.1s (327 tok/s together)
+STEP long prompt: 27373 prompt tokens of 32768, 2.4s, line found | 7341-KAPPA-2096

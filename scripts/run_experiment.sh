@@ -77,6 +77,8 @@ fi
 nvidia-smi --query-gpu=memory.used,memory.total,temperature.gpu,power.draw --format=csv,noheader > "$OUT/gpu_after.txt"
 if [ "$QUALITY" = 1 ]; then
   python3 "$REPO/bench/quality.py" "$LABEL" --url "$URL" --out "$OUT" 2>&1 | tee "$OUT/quality.txt"
-  python3 "$REPO/bench/longctx.py" "$LABEL" --url "$URL" --out "$OUT" 2>&1 | tee "$OUT/longctx.txt"
+  # The haystack must fit the context: about 4 characters per token, so 3 per token of MAX_LEN leaves room.
+  LC=(); case "${MAX_LEN:-}" in ''|*[!0-9]*) ;; *) [ $((MAX_LEN * 3)) -lt 80000 ] && LC=(--chars $((MAX_LEN * 3)) --ppl-chars $((MAX_LEN * 2))) ;; esac
+  python3 "$REPO/bench/longctx.py" "$LABEL" --url "$URL" --out "$OUT" "${LC[@]}" 2>&1 | tee "$OUT/longctx.txt"
 fi
 echo "results in $OUT"

@@ -1,0 +1,29 @@
+{
+ "label": "m02-fit24-vision",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "url_path": "/v1/chat/completions",
+ "temperature": "default",
+ "thinking": "default",
+ "max_tokens": 1024,
+ "time": "2026-12-04T15:49:40+0000",
+ "c": 1,
+ "n": 8,
+ "wall_s": 29.9076527999714,
+ "tokens": 7875,
+ "e2e_tps": 263.3105330154003,
+ "mean_tpot_ms": 3.6879317255961857,
+ "median_tpot_ms": 3.695879929506913,
+ "decode_tps": 271.15469439400795,
+ "stream_tps_min": 236.81944179231618,
+ "stream_tps_max": 333.21431052658914,
+ "mean_ttft_ms": 83.10043648816645,
+ "tok_per_step": 2.0025432349949135,
+ "draft_accept_rate": 0.5012716174974567,
+ "finish": [
+  "length",
+  "stop"
+ ],
+ "counted": [
+  "usage"
+ ]
+}

@@ -1,0 +1,5 @@
+STEP image 448x448: 236 prompt tokens, 0.4s | This image consists of **4 colored rectangles** arranged in a **2x2 grid**. - To
+STEP image 2048x1536: 3112 prompt tokens, 0.9s | The image contains a grid of colored rectangles arranged in **3 rows** and **4 c
+STEP image 2048x1536: 3112 prompt tokens, 0.8s | The image contains a grid of colored rectangles arranged in **4 rows** and **5 c
+STEP two streams: 1024 tokens in 2.0s (515 tok/s together)
+STEP long prompt: 13828 prompt tokens of 16384, 1.2s, line found | 7341-KAPPA-2096

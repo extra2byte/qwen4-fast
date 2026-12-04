@@ -1,13 +1,16 @@
 name: Field report
-description: A run of bench/field_report.sh on your hardware (a failed start counts)
+description: A run of bench/field_report.sh or bench/fit_check.sh on your hardware (a failed start counts)
 title: "Field report: <GPU>, <recipe>"
 labels: [field-report]
 body:
   - type: textarea
     attributes:
       label: report.md
-      description: Paste field-reports/<label>/report.md as written by the script.
-    validations: {required: true}
+      description: Paste field-reports/<label>/report.md as written by bench/field_report.sh. Leave empty if you only ran the fit check.
+  - type: textarea
+    attributes:
+      label: fit.md (24 GB cards)
+      description: Paste field-reports/fit-<label>/fit.md as written by bench/fit_check.sh, one per recipe, with its last line filled in. A start that ran out of memory counts.
   - type: textarea
     attributes:
       label: Both recipes?

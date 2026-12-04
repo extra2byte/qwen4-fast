@@ -1,0 +1,9 @@
+# m05-fit24-vision  2026-12-04T16:02:46Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 16:02:47 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 m05-fit24-vision pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=284.5 tok/s | decode(C/meanTPOT)=294.0 | per-stream 264.8-335.1 | tok/step=2.16 | meanTTFT=88 ms | tokens=7722 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 16:03:14 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 m05-fit24-vision
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=266.6 tok/s | decode(C/meanTPOT)=275.2 | per-stream 244.0-311.1 | tok/step=2.04 | meanTTFT=92 ms | tokens=7723 finish=length,stop count=usage
+# 2026-12-04 16:03:43 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 m05-fit24-vision
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=282.6 tok/s | decode(C/meanTPOT)=291.8 | per-stream 264.1-330.8 | tok/step=2.16 | meanTTFT=85 ms | tokens=7703 finish=length,stop count=usage

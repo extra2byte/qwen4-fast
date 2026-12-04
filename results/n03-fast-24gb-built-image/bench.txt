@@ -1,0 +1,18 @@
+# NVIDIA-RTX-6000-Ada-Generation-fast-24gb-20261204-1618  2026-12-04T16:20:48Z
+# pass 1 (discard: includes compilation)
+# 2026-12-04 16:20:48 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 NVIDIA-RTX-6000-Ada-Generation-fast-24gb-20261204-1618 pass1
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=269.9 tok/s | decode(C/meanTPOT)=277.9 | per-stream 240.4-325.5 | tok/step=2.05 | meanTTFT=89 ms | tokens=7905 finish=length,stop count=usage
+# 2026-12-04 16:21:17 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 NVIDIA-RTX-6000-Ada-Generation-fast-24gb-20261204-1618 pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=282.5 tok/s | decode(C/meanTPOT)=292.0 | per-stream 248.9-336.1 | tok/step=2.15 | meanTTFT=85 ms | tokens=7702 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 16:21:45 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 NVIDIA-RTX-6000-Ada-Generation-fast-24gb-20261204-1618
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=262.2 tok/s | decode(C/meanTPOT)=269.9 | per-stream 235.4-316.6 | tok/step=2.00 | meanTTFT=85 ms | tokens=7846 finish=length,stop count=usage
+# 2026-12-04 16:22:15 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 NVIDIA-RTX-6000-Ada-Generation-fast-24gb-20261204-1618
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=283.3 tok/s | decode(C/meanTPOT)=291.3 | per-stream 255.4-331.8 | tok/step=2.17 | meanTTFT=86 ms | tokens=7914 finish=length,stop count=usage
+# 2026-12-04 16:22:43 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 NVIDIA-RTX-6000-Ada-Generation-fast-24gb-20261204-1618
+ROW C2 T=default thinking=default max_tokens=1024 | e2e=411.1 tok/s | decode(C/meanTPOT)=441.3 | per-stream 184.4-257.5 | tok/step=2.04 | meanTTFT=208 ms | tokens=7960 finish=length,stop count=usage
+# pass 3 (repeat of C1, to show the spread)
+# 2026-12-04 16:23:02 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 NVIDIA-RTX-6000-Ada-Generation-fast-24gb-20261204-1618 pass3
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=265.7 tok/s | decode(C/meanTPOT)=274.3 | per-stream 226.4-334.5 | tok/step=2.05 | meanTTFT=93 ms | tokens=7886 finish=length,stop count=usage
+# 2026-12-04 16:23:32 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 NVIDIA-RTX-6000-Ada-Generation-fast-24gb-20261204-1618 pass3
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=281.3 tok/s | decode(C/meanTPOT)=289.5 | per-stream 259.6-334.5 | tok/step=2.17 | meanTTFT=86 ms | tokens=7919 finish=length,stop count=usage

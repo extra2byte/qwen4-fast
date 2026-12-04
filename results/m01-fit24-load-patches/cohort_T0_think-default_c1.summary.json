@@ -1,0 +1,29 @@
+{
+ "label": "m01-fit24-load-patches",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "url_path": "/v1/chat/completions",
+ "temperature": "0",
+ "thinking": "default",
+ "max_tokens": 1024,
+ "time": "2026-12-04T15:45:26+0000",
+ "c": 1,
+ "n": 8,
+ "wall_s": 27.268289043568075,
+ "tokens": 7682,
+ "e2e_tps": 281.7191789234021,
+ "mean_tpot_ms": 3.444604043486751,
+ "median_tpot_ms": 3.350810184692445,
+ "decode_tps": 290.3091291119093,
+ "stream_tps_min": 243.17832709391422,
+ "stream_tps_max": 319.1152843055699,
+ "mean_ttft_ms": 84.18147766496986,
+ "tok_per_step": 2.159122856339612,
+ "draft_accept_rate": 0.579561428169806,
+ "finish": [
+  "length",
+  "stop"
+ ],
+ "counted": [
+  "usage"
+ ]
+}

@@ -5,3 +5,7 @@ qwen4-dflash2-taps.patch
 lm-head-capture-and-load.patch
 dflash2-cost-knobs.patch
 hc-fused-sm89.patch
+low-memory-load.patch
+lm-head-host-staging.patch
+mtp-borrows-target-tables.patch
+embed-tokens-host.patch

@@ -1,4 +1,9 @@
 # [q4fast] mtp-draft-vocab: the MTP drafter scores a counted slice of the lm_head (VLLM_MTP_DRAFT_VOCAB_IDS)
+# The idea and the method are HyperQwen's (https://github.com/syv-ai/HyperQwen, Apache-2.0:
+# patches/qwen3_5-mtp-draft-vocab.patch and prepare/build_draft_vocab.py there). The code is
+# written for the Qwen4 MTP drafter.
+# Measured on an RTX 6000 Ada: about +2% decode with a 40,960-row list, inside the run-to-run
+# spread, so no recipe of the qwen4-fast repository sets the variable.
 #
 # Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
 #   patch -p1 --fuzz 0 -d <site-packages>

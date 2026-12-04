@@ -1,0 +1,109 @@
+# [q4fast] mtp-borrows-target-tables: under VLLM_LOW_MEMORY_LOAD the Qwen4 MTP drafter does not build the tables it takes from the target
+# Why: Qwen4ExpMTP builds its own embed_tokens and lm_head (2 x 0.95 GiB bf16
+# on the device), loads both from the checkpoint, and load_eagle_model then
+# deletes them and installs the target's (this drafter has neither
+# has_own_embed_tokens nor has_own_lm_head, so _should_share is always true).
+# In results/j01-24gb-memtrace.txt the draft load takes the device from
+# 20.76 GiB to 23.50 GiB for 1.5 s and ends 0.80 GiB above where it started:
+# 1.9 GiB of tables that are thrown away, on top of a complete target model.
+# What: with VLLM_LOW_MEMORY_LOAD=1 and no pipeline parallelism the drafter is
+# built without the two modules, and load_weights skips the tensors of a module
+# that is absent. After load_eagle_model has installed the target's modules,
+# load_weights passes those names on as before (weight updates). Unset, or with
+# pipeline_parallel_size > 1 (where a stage may keep its own embedding):
+# nothing changes. A drafter that is never given the target's tables fails on
+# its first forward with a missing attribute, not silently.
+# How checked (CPU only, sm_89 platform stand-in, the 24 GB recipe's arguments):
+# Qwen4ExpMTP built on the meta device has both modules without the variable
+# and neither with it; maybe_share_target_embed and share_target_lm_head then
+# install the target's; load_weights passes on embed_tokens/lm_head names only
+# when the module exists. With speculative_config.quantization_config targets
+# for mlp.experts the draft's routed experts are Mxfp4OnlineMoEMethod on the
+# MARLIN backend with the FP8 checkpoint method as source, as in the target.
+# Not checked: a GPU run.
+# Since run on a GPU (one RTX 6000 Ada, 48 GB; no 24 GB card has run it; device memory
+# sampled every 250 ms from before the start): with the four low-memory patches the
+# peak including load is 23.16 GiB text only (results/m01-fit24-load-patches) and
+# 23.19 GiB with the vision tower, image requests and a 14k-token prompt
+# (results/m05-fit24-vision); without them the load peaked at 24.85 GiB. Result directories are those of the qwen4-fast repository.
+#
+# Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
+#   patch -p1 --fuzz 0 -d <site-packages>
+# The files it changes are part of vLLM (Apache-2.0); this patch is offered under the same licence.
+diff --git a/vllm/models/qwen4_exp/nvidia/mtp.py b/vllm/models/qwen4_exp/nvidia/mtp.py
+index 75426a3..77578e9 100644
+--- a/vllm/models/qwen4_exp/nvidia/mtp.py
++++ b/vllm/models/qwen4_exp/nvidia/mtp.py
+@@ -121,6 +121,22 @@ def _remap_mtp_weight_name(name: str) -> str | None:
+     return None
+ 
+ 
++def _borrows_target_tables(vllm_config: VllmConfig) -> bool:
++    """Whether the drafter is built without `embed_tokens` and `lm_head`.
++
++    `load_eagle_model` replaces both with the target's as soon as the drafter
++    is loaded (this drafter declares neither `has_own_embed_tokens` nor
++    `has_own_lm_head`), so building and loading them first puts two more
++    vocab x hidden tables on the device for the length of the draft load.
++    `VLLM_LOW_MEMORY_LOAD` leaves them out. Not under pipeline parallelism,
++    where a stage may have to keep its own embedding.
++    """
++    return (
++        envs.VLLM_LOW_MEMORY_LOAD
++        and vllm_config.parallel_config.pipeline_parallel_size == 1
++    )
++
++
+ def _make_draft_vllm_config(
+     vllm_config: VllmConfig,
+     mtp_start_layer_idx: int,
+@@ -200,7 +216,10 @@ class Qwen4ExpMultiTokenPredictor(nn.Module):
+         self.hidden_size = config.hidden_size
+         self.hc_count = config.hc_count
+ 
+-        self.embed_tokens = VocabParallelEmbedding(self.vocab_size, self.hidden_size)
++        if not _borrows_target_tables(vllm_config):
++            self.embed_tokens = VocabParallelEmbedding(
++                self.vocab_size, self.hidden_size
++            )
+         draft_vllm_config = _make_draft_vllm_config(
+             vllm_config,
+             self.mtp_start_layer_idx,
+@@ -458,7 +477,10 @@ class Qwen4ExpMTP(nn.Module, SupportsHCSP, SupportsPP, Qwen4ExpMixtureOfExperts)
+             prefix=maybe_prefix(prefix, "mtp"),
+         )
+ 
+-        if config.tie_word_embeddings:
++        if _borrows_target_tables(vllm_config):
++            # load_eagle_model installs the target's embed_tokens and lm_head.
++            pass
++        elif config.tie_word_embeddings:
+             self.lm_head = self.model.embed_tokens
+         else:
+             self.lm_head = ParallelLMHead(
+@@ -506,11 +528,23 @@ class Qwen4ExpMTP(nn.Module, SupportsHCSP, SupportsPP, Qwen4ExpMixtureOfExperts)
+         return self.logits_processor(self.lm_head, hidden_states)
+ 
+     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
++        # Tables left out at construction (_borrows_target_tables) have nothing
++        # to load into. Once the target's are installed they load as before.
++        absent = tuple(
++            prefix
++            for prefix, owner, name in (
++                ("model.embed_tokens.", self.model, "embed_tokens"),
++                ("lm_head.", self, "lm_head"),
++            )
++            if not hasattr(owner, name)
++        )
++
+         def remap_weight_names():
+             for name, weight in weights:
+                 remapped_name = _remap_mtp_weight_name(name)
+-                if remapped_name is not None:
+-                    yield remapped_name, weight
++                if remapped_name is None or remapped_name.startswith(absent):
++                    continue
++                yield remapped_name, weight
+ 
+         mapper = WeightsMapper(
+             orig_to_new_substr={"hyper_connection_mixer.block_inject_weight": None}

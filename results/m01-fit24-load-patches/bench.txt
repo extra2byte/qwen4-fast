@@ -1,0 +1,9 @@
+# m01-fit24-load-patches  2026-12-04T15:44:00Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 15:44:00 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 m01-fit24-load-patches pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=268.2 tok/s | decode(C/meanTPOT)=294.3 | per-stream 262.9-333.9 | tok/step=2.18 | meanTTFT=312 ms | tokens=7863 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 15:44:30 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 m01-fit24-load-patches
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=266.1 tok/s | decode(C/meanTPOT)=274.2 | per-stream 228.9-322.4 | tok/step=2.04 | meanTTFT=84 ms | tokens=7792 finish=length,stop count=usage
+# 2026-12-04 15:44:59 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 m01-fit24-load-patches
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=281.7 tok/s | decode(C/meanTPOT)=290.3 | per-stream 243.2-319.1 | tok/step=2.16 | meanTTFT=84 ms | tokens=7682 finish=length,stop count=usage

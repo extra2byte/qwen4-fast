@@ -1,0 +1,29 @@
+{
+ "label": "NVIDIA-RTX-6000-Ada-Generation-fast-24gb-20261204-1618",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "url_path": "/v1/chat/completions",
+ "temperature": "default",
+ "thinking": "default",
+ "max_tokens": 1024,
+ "time": "2026-12-04T16:23:02+0000",
+ "c": 2,
+ "n": 8,
+ "wall_s": 19.362097778357565,
+ "tokens": 7960,
+ "e2e_tps": 411.1124781580989,
+ "mean_tpot_ms": 4.532303339188814,
+ "median_tpot_ms": 4.3827338182419275,
+ "decode_tps": 441.27673068721776,
+ "stream_tps_min": 184.36884943827226,
+ "stream_tps_max": 257.5215031818483,
+ "mean_ttft_ms": 208.15508626401424,
+ "tok_per_step": 2.041816316059518,
+ "draft_accept_rate": 0.5209081580297589,
+ "finish": [
+  "length",
+  "stop"
+ ],
+ "counted": [
+  "usage"
+ ]
+}

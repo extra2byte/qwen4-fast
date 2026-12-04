@@ -1,0 +1,1 @@
+The long-context step of this run failed: bench/longctx.py's default 80,000-character haystack does not fit a 16k context (HTTP 400). scripts/run_experiment.sh now scales it to MAX_LEN. The long prompt of this recipe is covered by results/n01-fit-check-fast-24gb.

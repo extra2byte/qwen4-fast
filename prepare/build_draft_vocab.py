@@ -11,6 +11,9 @@ token ids, which vLLM returns with `return_token_ids`. count ranks ids by freque
 generated tokens that the list contains. A token outside the list can never be drafted, so coverage is
 the ceiling on acceptance. --base fills the tail with ids from another list (most frequent first is not
 known there, so they are only used once the counted ids run out).
+
+The idea and the method follow HyperQwen's prepare/build_draft_vocab.py
+(https://github.com/syv-ai/HyperQwen, Apache-2.0); this file is written for Qwen4.
 """
 import argparse
 import collections

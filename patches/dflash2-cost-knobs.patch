@@ -36,6 +36,9 @@
 #   embed_tokens stay unquantized. Without the field all are unquantized.
 # - Not checked: that the quantized draft loads, compiles and captures on the
 #   GPU, and what it does to acceptance and step time.
+# Since run on a GPU (RTX 6000 Ada, sm_89): the DFlash2 drafter with a 4-bit MLP loads
+# and serves (results/i03-dflash2-all-full), and the same field makes the MTP drafter's
+# routed experts 4-bit (results/m05-fit24-vision). Result directories are those of the qwen4-fast repository.
 #
 # Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
 #   patch -p1 --fuzz 0 -d <site-packages>

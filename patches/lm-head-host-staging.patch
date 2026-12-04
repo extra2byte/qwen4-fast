@@ -1,0 +1,212 @@
+# [q4fast] lm-head-host-staging: under VLLM_LOW_MEMORY_LOAD the int4 lm_head is quantized from host memory
+# Why: the online lm_head materializes the 248320 x 2048 bf16 head on the
+# device (0.95 GiB) only to read it once: to quantize it round-to-nearest, or,
+# with VLLM_LM_HEAD_INT4_FILE, to check the precomputed tensors against it. It
+# arrives in checkpoint shard 32 of 33, when nearly all of the model is already
+# on the device, next to the int4 tensors (0.27 GiB) and Marlin's repacking
+# temporaries (a transposed and a repacked copy, 0.24 GiB each). In the trace of
+# results/j01-24gb-memtrace.txt the reserved memory rises by 2.4 GiB over the
+# two seconds in which the head is handled, to the 24.85 GiB peak of the load.
+# What: OnlineLMHeadMethodBase.stages_weight_on_host (set by the int4 method,
+# whose two paths read the weight a few thousand rows at a time). With
+# VLLM_LOW_MEMORY_LOAD=1 such a head is materialized in host memory
+# (LayerReloadingInfo.stage_on_cpu, the mechanism the online NVFP4 experts use
+# under UVA offload) and quantize() gets the device to put its results on:
+# quantize_int4_to_mp_layout and load_int4_mp_layout take a device and move
+# each chunk of rows there. The value check still covers every row. A tied head
+# keeps reading the embedding weight where it is. Unset: nothing changes.
+# How checked (CPU only): a 20480 x 256 head through the layerwise loader, round
+# to nearest and from a file, with and without the variable: identical packed
+# weight, scales and zero points; stage_on_cpu set only with the variable; a
+# file quantized from another weight is still refused (relative error 1.42).
+# Marlin's repack is a CUDA op and was replaced by a recorder. Not checked: a
+# GPU run, i.e. the cross-device replace_parameter and the trace.
+# Since run on a GPU (one RTX 6000 Ada, 48 GB; no 24 GB card has run it; device memory
+# sampled every 250 ms from before the start): with the four low-memory patches the
+# peak including load is 23.16 GiB text only (results/m01-fit24-load-patches) and
+# 23.19 GiB with the vision tower, image requests and a 14k-token prompt
+# (results/m05-fit24-vision); without them the load peaked at 24.85 GiB. Result directories are those of the qwen4-fast repository.
+#
+# Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
+#   patch -p1 --fuzz 0 -d <site-packages>
+# The files it changes are part of vLLM (Apache-2.0); this patch is offered under the same licence.
+diff --git a/vllm/model_executor/layers/quantization/online/int4.py b/vllm/model_executor/layers/quantization/online/int4.py
+index 64da7fa..9c42a68 100644
+--- a/vllm/model_executor/layers/quantization/online/int4.py
++++ b/vllm/model_executor/layers/quantization/online/int4.py
+@@ -62,7 +62,10 @@ def quantize_int4_per_group_asym(
+ 
+ @torch.no_grad()
+ def quantize_int4_to_mp_layout(
+-    weight: torch.Tensor, group_size: int, chunk_rows: int = 8192
++    weight: torch.Tensor,
++    group_size: int,
++    chunk_rows: int = 8192,
++    device: torch.device | None = None,
+ ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+     """Quantize `weight` [N, K] into the `MPLinearKernel` uint4 layout.
+ 
+@@ -70,18 +73,20 @@ def quantize_int4_to_mp_layout(
+     [N, K // group_size] and the zero points packed along N
+     (int32 [N // 8, K // group_size]), the layout of compressed-tensors
+     asymmetric W4A16 checkpoints. Rows are processed in chunks to bound the
+-    fp32 working set.
++    fp32 working set. The results are on `device` (default: the device of
++    `weight`); a `weight` elsewhere, e.g. staged in host memory, is moved there
++    one chunk at a time.
+     """
+     n, k = weight.shape
+-    packed = torch.empty(n, k // _PACK_FACTOR, dtype=torch.int32, device=weight.device)
+-    scales = torch.empty(n, k // group_size, dtype=weight.dtype, device=weight.device)
+-    zero_points = torch.empty(
+-        n, k // group_size, dtype=torch.uint8, device=weight.device
+-    )
++    if device is None:
++        device = weight.device
++    packed = torch.empty(n, k // _PACK_FACTOR, dtype=torch.int32, device=device)
++    scales = torch.empty(n, k // group_size, dtype=weight.dtype, device=device)
++    zero_points = torch.empty(n, k // group_size, dtype=torch.uint8, device=device)
+     for start in range(0, n, chunk_rows):
+         rows = slice(start, start + chunk_rows)
+         codes, scales[rows], zero_points[rows] = quantize_int4_per_group_asym(
+-            weight[rows], group_size
++            weight[rows].to(device), group_size
+         )
+         packed[rows] = pack_quantized_values_into_int32(
+             codes.to(torch.int32), scalar_types.uint4, packed_dim=1
+@@ -104,13 +109,15 @@ class Int4PerGroup32AsymLMHeadMethod(OnlineLMHeadMethodBase):
+     zero_points = True
+     n_align = _PACK_FACTOR
+     k_align = group_size
++    # Both paths below read `weight` a few thousand rows at a time.
++    stages_weight_on_host = True
+ 
+     def quantize(
+-        self, weight: torch.Tensor
++        self, weight: torch.Tensor, device: torch.device | None = None
+     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+         # A calibrated head made offline (e.g. GPTQ) replaces round-to-nearest.
+         if envs.VLLM_LM_HEAD_INT4_FILE:
+             return load_int4_mp_layout(
+-                envs.VLLM_LM_HEAD_INT4_FILE, weight, self.group_size
++                envs.VLLM_LM_HEAD_INT4_FILE, weight, self.group_size, device=device
+             )
+-        return quantize_int4_to_mp_layout(weight, self.group_size)
++        return quantize_int4_to_mp_layout(weight, self.group_size, device=device)
+diff --git a/vllm/model_executor/layers/quantization/online/lm_head.py b/vllm/model_executor/layers/quantization/online/lm_head.py
+index 6df34db..327363d 100644
+--- a/vllm/model_executor/layers/quantization/online/lm_head.py
++++ b/vllm/model_executor/layers/quantization/online/lm_head.py
+@@ -14,6 +14,7 @@ from weakref import WeakKeyDictionary
+ import torch
+ from torch.nn import Module, Parameter
+ 
++import vllm.envs as envs
+ from vllm.logger import init_logger
+ from vllm.model_executor.kernels.linear import (
+     MPLinearKernel,
+@@ -63,6 +64,9 @@ class OnlineLMHeadMethodBase(OnlineLinearBase):
+     """Required divisor of the vocab shard (output rows)."""
+     k_align: ClassVar[int] = 1
+     """Required divisor of the hidden size (input columns)."""
++    stages_weight_on_host: ClassVar[bool] = False
++    """Whether `quantize` reads a host-memory `weight` in bounded pieces, so the
++    loaded fp16/bf16 head need not be on the device (`VLLM_LOW_MEMORY_LOAD`)."""
+ 
+     @classmethod
+     def resolve_activation_quant_key(
+@@ -78,13 +82,13 @@ class OnlineLMHeadMethodBase(OnlineLinearBase):
+ 
+     @abstractmethod
+     def quantize(
+-        self, weight: torch.Tensor
++        self, weight: torch.Tensor, device: torch.device | None = None
+     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+         """Quantize `weight` [N, K] into the `MPLinearKernel` layout.
+ 
+         Returns the weight packed along K, the scales [N, K // group_size]
+         ([N, 1] per channel) and the zero points packed along N, or None
+-        without zero points.
++        without zero points, on `device` (default: the device of `weight`).
+         """
+         raise NotImplementedError
+ 
+@@ -138,6 +142,11 @@ class OnlineLMHeadMethodBase(OnlineLinearBase):
+             params_dtype,
+             **extra_weight_attrs,
+         )
++        if envs.VLLM_LOW_MEMORY_LOAD and self.stages_weight_on_host:
++            # The loaded head is only read to be quantized: materialize it in
++            # host memory, so the device never holds it next to its quantized
++            # copy and the kernel's repacking temporaries.
++            get_layerwise_info(layer).stage_on_cpu = True
+ 
+     def tie_weights(self, layer: Module, embed_tokens: Module) -> Module:
+         # The head reads the embeddings' loaded weight. Nothing is loaded into
+@@ -154,7 +163,11 @@ class OnlineLMHeadMethodBase(OnlineLinearBase):
+         tied = getattr(layer, "online_lm_head_tied_weight", False)
+         weight = self.get_weight_for_quantization(layer)
+         n, k = weight.shape
+-        packed, scales, zero_points = self.quantize(weight)
++        info = get_layerwise_info(layer)
++        # A head staged in host memory is quantized onto the device the layer
++        # was built for. A tied head reads the embeddings' weight where it is.
++        device = info.restore_device if info.stage_on_cpu and not tied else None
++        packed, scales, zero_points = self.quantize(weight, device)
+         set_weight_attrs(packed, {"packed_dim": 1})
+         set_weight_attrs(scales, {"input_dim": 1, "output_dim": 0})
+         if tied:
+diff --git a/vllm/model_executor/layers/quantization/online/lm_head_calibration.py b/vllm/model_executor/layers/quantization/online/lm_head_calibration.py
+index 61b40b5..1b3988b 100644
+--- a/vllm/model_executor/layers/quantization/online/lm_head_calibration.py
++++ b/vllm/model_executor/layers/quantization/online/lm_head_calibration.py
+@@ -167,7 +167,10 @@ def flush_lm_head_captures() -> None:
+ 
+ 
+ def load_int4_mp_layout(
+-    path: str, weight: torch.Tensor, group_size: int
++    path: str,
++    weight: torch.Tensor,
++    group_size: int,
++    device: torch.device | None = None,
+ ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+     """Read precomputed uint4 tensors for `weight` [N, K] from `path`.
+ 
+@@ -175,7 +178,9 @@ def load_int4_mp_layout(
+     K (int32 [N, K // 8]), the scales ([N, K // group_size] in the weight
+     dtype) and the zero points packed along N (int32 [N // 8,
+     K // group_size]). Raises ValueError if the file does not hold exactly
+-    those, or if it does not dequantize to `weight`.
++    those, or if it does not dequantize to `weight`. The tensors are read onto
++    `device` (default: the device of `weight`); a `weight` elsewhere, e.g.
++    staged in host memory, is compared there `_CHECK_ROWS` rows at a time.
+     """
+     from safetensors import safe_open
+ 
+@@ -185,6 +190,8 @@ def load_int4_mp_layout(
+     from vllm.scalar_type import scalar_types
+ 
+     n, k = weight.shape
++    if device is None:
++        device = weight.device
+     expected = {
+         PACKED_NAME: ((n, k // 8), torch.int32),
+         SCALE_NAME: ((n, k // group_size), weight.dtype),
+@@ -194,7 +201,7 @@ def load_int4_mp_layout(
+     if not os.path.isfile(path):
+         raise ValueError(f"{where}: no such file.")
+     tensors = {}
+-    with safe_open(path, framework="pt", device=str(weight.device)) as f:
++    with safe_open(path, framework="pt", device=str(device)) as f:
+         names = set(f.keys())
+         missing = sorted(set(expected) - names)
+         if missing:
+@@ -234,7 +241,7 @@ def load_int4_mp_layout(
+             (codes.view(rows, k // group_size, group_size) - zp.unsqueeze(-1))
+             * scales[sl].float().unsqueeze(-1)
+         ).view(rows, k)
+-        reference = weight[sl].float()
++        reference = weight[sl].to(device).float()
+         worst = max(
+             worst,
+             float(

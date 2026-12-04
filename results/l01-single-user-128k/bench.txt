@@ -1,0 +1,7 @@
+# single-user.env, MAX_LEN=140000, three prompts of about 120k tokens each
+# 2026-12-04 15:39:43 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=3 warm
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=79.3 tok/s | decode(C/meanTPOT)=371.5 | per-stream 326.0-482.0 | tok/step=3.41 | meanTTFT=10149 ms | tokens=3072 finish=length count=usage
+# 2026-12-04 15:40:22 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=3 
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=349.4 tok/s | decode(C/meanTPOT)=364.2 | per-stream 304.8-490.4 | tok/step=3.34 | meanTTFT=118 ms | tokens=3072 finish=length count=usage
+# 2026-12-04 15:40:31 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=3 
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=344.9 tok/s | decode(C/meanTPOT)=359.8 | per-stream 252.4-468.2 | tok/step=3.35 | meanTTFT=121 ms | tokens=3072 finish=length count=usage

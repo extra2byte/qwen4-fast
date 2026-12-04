@@ -34,6 +34,10 @@
 #   round-to-nearest tensors; another head size, fp32 scales, a missing tensor,
 #   a missing file and a file made from another weight of the same size each
 #   raise ValueError.
+# Since run on a GPU (RTX 6000 Ada, sm_89): the Hessian was captured over 340k hidden
+# states (calib/lm_head_hessian-340k.safetensors) and the head computed from it is
+# loaded from a file by recipes/single-user.env and multi-user.env: perplexity 7.403
+# against 7.463 for round to nearest. Result directories are those of the qwen4-fast repository.
 #
 # Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
 #   patch -p1 --fuzz 0 -d <site-packages>

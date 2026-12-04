@@ -2,11 +2,12 @@
 # Measure one recipe on your card and write a report you can paste into an issue.
 #
 #   bench/field_report.sh recipes/stock.env            # the reference
-#   bench/field_report.sh recipes/fast-flags.env       # the configuration under test
-#   QUALITY=1 bench/field_report.sh recipes/fast-flags.env   # + GSM8K, perplexity, long-context check (~10 min more)
+#   bench/field_report.sh recipes/fast-4bit.env   # the configuration under test
+#   QUALITY=1 bench/field_report.sh recipes/fast-4bit.env   # + GSM8K, perplexity, long-context check (~10 min more)
 #
 # About 15 minutes per recipe, most of it unattended. Needs Docker with the NVIDIA runtime, the image
-# vllm/vllm-openai:qwen4 and the checkpoint under MODELS_DIR (see README, "Run it"). Run each recipe on an
+# vllm/vllm-openai:qwen4 and the checkpoint under MODELS_DIR (see README, "Quick start"); the patched recipes
+# also need `docker build -t qwen4-fast:dev .` and prepare/calibrate_head.sh. Run each recipe on an
 # otherwise idle GPU and say in the report if it was not.
 #
 # Writes field-reports/<gpu>-<recipe>-<date>/: report.md, the raw rows of every cohort and the server log.

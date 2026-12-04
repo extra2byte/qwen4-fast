@@ -3,7 +3,7 @@
 #
 #   scripts/serve_vllm.sh                    # stock recipe: FP8 checkpoint, MTP-3 (the day-0 vLLM blog command)
 #   SPEC=off scripts/serve_vllm.sh           # no speculation
-#   IMAGE=q4fast:dev scripts/serve_vllm.sh   # a patched image
+#   IMAGE=qwen4-fast:dev scripts/serve_vllm.sh   # the patched image (docker build -t qwen4-fast:dev .)
 #   scripts/serve_vllm.sh stop | logs | status
 #
 # One GPU runs one server: starting replaces a server this script started before (container $NAME).

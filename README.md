@@ -32,8 +32,8 @@ What to keep in mind before reading further:
 
 - **One card, one day.** Everything was measured on 2026-12-04 on one RTX 6000 Ada that other processes
   shared: vLLM saw 43.86 of 47.45 GiB free at start-up in every run, and `nvidia-smi` showed 3,142 MiB
-  held by other processes where that was recorded (the field report and the [j01] memory trace). No other
-  GPU has been measured.
+  held by other processes where that was recorded (the field report and the memory traces). No other
+  GPU has been measured, and no 24 GB card: the [24 GB recipes](#24-gb-cards) peak at 23.2 GiB on this one.
 - **The stock comparison stops at 8 streams.** The stock recipe was run with a 32k context and its default
   request slots. Its KV pool then holds 1.96 full-length requests, so at 4 and 8 streams requests wait in
   the queue (mean time to first token 2.7 s and 9.3 s) and the sum stays at 267-270 tok/s. A smaller context
@@ -44,8 +44,9 @@ What to keep in mind before reading further:
 - **Not bit-exact.** Greedy output of the 4-bit configurations differs between restarts
   ([details](#is-greedy-output-reproducible)).
 - **The two fastest recipes were measured with the patch series mounted over the stock image**, not with
-  the image the Dockerfile builds. The Dockerfile applies the same series; one screening run through the
-  built image is in [results/j01-24gb-patched-image][j01].
+  the image the Dockerfile builds. The Dockerfile applies the same series; what ran through the built
+  image is one screening run ([results/j01-24gb-patched-image][j01]) and the two 24 GB fit checks
+  ([n01], [n02]).
 
 The approach is [HyperQwen](https://github.com/syv-ai/HyperQwen)'s, ported to Qwen4. This is an independent
 project, not affiliated with syv-ai, the vLLM project or Alibaba.
@@ -70,7 +71,7 @@ scripts/serve_recipe.sh recipes/fast-4bit.env stop
 The server speaks the OpenAI API and is published on localhost only. It keeps compiled kernels in a
 `cache/` directory next to `models/` (set `CACHE_DIR` to move it); the container writes there as root.
 
-The two fastest recipes need three more steps:
+The two fastest recipes and the two 24 GB recipes need the patched image and the calibrated head:
 
 ```bash
 docker build -t qwen4-fast:dev .        # the stock image plus patches/series
@@ -80,6 +81,9 @@ scripts/serve_recipe.sh recipes/multi-user.env
 # single-user.env also needs the drafter (a second, small model):
 python3 prepare/hf_fetch.py RadixArk/Qwen4-35B-A3B-Dflash2 models/Qwen4-35B-A3B-Dflash2 --verify
 scripts/serve_recipe.sh recipes/single-user.env
+
+# on a 24 GB card: does it fit? Writes a report with the memory peak (see "24 GB cards")
+bench/fit_check.sh recipes/fast-24gb.env
 ```
 
 | recipe | image | what it is | one stream, default / greedy |
@@ -90,7 +94,8 @@ scripts/serve_recipe.sh recipes/single-user.env
 | [`fast-4bit-head.env`](recipes/fast-4bit-head.env) | patched, pass `IMAGE=qwen4-fast:dev` | the same plus an int4 output head, round to nearest | 255-262 / 277-280 |
 | [`multi-user.env`](recipes/multi-user.env) | patched | calibrated int4 head, MTP-2 up to 16 running requests and MTP-1 above, fused kernels, 64 request slots | 263-270 / 285-291 |
 | [`single-user.env`](recipes/single-user.env) | patched | calibrated int4 head, DFlash2 drafter with a 4-bit MLP, fused kernels | 312-314 / 336-362 |
-| [`fast-24gb.env`](recipes/fast-24gb.env) | patched, pass `IMAGE=qwen4-fast:dev` | `fast-4bit-head` at 16k context, 4 slots, text only | [not shown to fit 24 GB](#24-gb-cards) |
+| [`fast-24gb.env`](recipes/fast-24gb.env) | patched | for [24 GB cards](#24-gb-cards), images included: calibrated int4 head, MTP-2 with a 4-bit drafter, fused kernels, 16k context, 2 slots, 0.6 GiB KV pool. Peak 23.2 GiB on the 48 GB card; not yet run on a 24 GB card | 270-274 / 290-291 ([n03]: perplexity 7.413, GSM8K 97.5%) |
+| [`fast-24gb-text.env`](recipes/fast-24gb-text.env) | patched | the same for text only: 32k context, 4 slots, 1.1 GiB KV pool. Peak 23.2 GiB on the 48 GB card; not yet run on a 24 GB card | 274 / 290, one screening run at 16k context with a larger pool ([m01]) |
 
 `prepare/calibrate_head.sh` is meant to build the calibrated head on the CPU from the Hessian in
 [calib/](calib/) (see [GPTQ](#terms)). **It has not been run end to end**: no log of it is under
@@ -368,6 +373,13 @@ reports a KV pool of 2.5M tokens. Nothing longer than 231k was tried, and the of
 at these lengths (their KV pool on this card holds 64k tokens), so this shows the 4-bit model works there,
 not how it compares.
 
+`recipes/single-user.env` with a 140,000-token limit and three prompts of 112k-116k tokens, 1,024 output
+tokens each ([results/l01-single-user-128k][l01]): the first pass waits 10.1 s for the first token and then
+decodes at 371.5 tok/s (greedy); the two passes after it, which repeat the prompts, start after 0.12 s and
+decode at 364.2 (greedy) and 359.8 (default sampling). With the short benchmark prompts the recipe reads
+312-314 / 336-362; the prompts differ, so this shows no slowdown with a long prompt, not a gain. The folder
+holds the benchmark output only, no `env.txt` and no `server.log`.
+
 ## Where a step goes
 
 One decode step without speculation, 4-bit model with the calibrated int4 head, fused kernels off,
@@ -410,47 +422,99 @@ batches (`VLLM_QWEN4_HC_FUSED_SM89_DOWN_MAX_M`, default 4; `single-user.env` set
 
 ## 24 GB cards
 
-**Not shown to fit.** No 24 GB card has been tried. What exists is an emulation on the 48 GB card with
-`--gpu-memory-utilization 0.485`, which vLLM reads as 23.01 GiB. That setting limits what vLLM plans to
-use; it does not limit what the process can take from the card. The result is mixed:
+**Measured to peak at 23.2 GiB on a 48 GB card; not yet run on a 24 GB card.** Two recipes are meant for
+24 GB. Both were started and used through the built image on the RTX 6000 Ada, with `nvidia-smi` sampled
+every 250 ms from before the start. All figures in this section are above the 3,142 MiB that other
+processes held on the card.
 
-| run | settings | result |
-|---|---|---|
-| [p07](results/p07-FAILED-24gb-budget/error.txt) | `fast-4bit.env`, 32k context, default slots, vision on | no memory for the KV cache |
-| [p08](results/p08-FAILED-24gb/error.txt) | the same at 16k context (b) | 0.2 GiB left for the KV cache, 0.53 GiB needed |
-| [p09](results/p09-FAILED-24gb/error.txt) | the same at 8k context, budget raised to 23.7 GiB (b) | 0.41 GiB left, 0.47 GiB needed |
-| [p11] | `fast-24gb.env`: int4 head, 16k context, 4 slots, text only | starts with a 21,005-token KV pool; 256.6 / 277.2 tok/s (screening) |
-| [j01] | the same through the built image, plus the calibrated head and fused kernels | starts with a 21,425-token KV pool; 274.7 / 297.8 tok/s (screening) |
+| recipe | serves | KV pool | peak while loading | peak while serving | record |
+|---|---|---|---|---|---|
+| [`fast-24gb.env`](recipes/fast-24gb.env) | text and images, 16k context, 2 slots | 0.6 GiB, 18,484 tokens: one 16k request | 22.71 GiB | 23.21 GiB | [n01] |
+| [`fast-24gb-text.env`](recipes/fast-24gb-text.env) | text only, 32k context, 4 slots | 1.1 GiB, 56,472 tokens: one 32k request or several shorter ones | 22.68 GiB | 23.24 GiB | [n02] |
 
-(b) These two folders hold only the error message. That the runs also used 4 request slots and text only
-is from the notes of the day, not from a committed file.
+A 24 GB card reports 24,564 MiB, 23.99 GiB, so these peaks leave 0.75-0.8 GiB. The KV pool is given in
+bytes and vLLM then ignores the memory-utilization setting (the `server.log` of [m05] says so), so the
+recipes reserve the same KV pool on any card. To check yours, after `docker build -t qwen4-fast:dev .` and
+`prepare/calibrate_head.sh`:
 
-What the two starts show, and why that is not a fit:
+```bash
+bench/fit_check.sh recipes/fast-24gb.env        # or recipes/fast-24gb-text.env; about 3 minutes on our card
+```
 
-- **vLLM's own accounting is inside the setting, with room for one request.** In [p11] it reports
-  21.2 GiB of weights and non-torch memory, 0.66 GiB of activations and 0.33 GiB of CUDA graphs. After
-  warm-up it sized the KV cache to 50 blocks, 0.68 GiB, 21,005 tokens, which it reports as fitting the
-  23.01 GiB setting (its first estimate of 1.15 GiB was cut back). That is 1.28 requests of 16,384 tokens:
-  one request, not the four the recipe has slots for. [j01] is the same: 51 blocks, 0.69 GiB, 21,425
-  tokens, 1.31 requests.
-- **`nvidia-smi` shows more than vLLM counts.** After the runs the card showed 26,969 MiB ([p11]) and
-  26,951 MiB ([j01]) in use (`gpu_after.txt`). Other processes held 3,142 MiB before and after the [j01]
-  run; for [p11] that baseline is assumed, its folder does not record it. That leaves about 23.3 GiB for
-  the server. A 24 GB card has 24,564 MiB, 23.99 GiB, before a desktop or anything else takes its share.
-- **Memory peaks higher during the run.** [results/j01-24gb-memtrace.txt](results/j01-24gb-memtrace.txt)
-  is 982 bare numbers with no header, unit or timestamps, and no script in this repository writes it. Read
-  as `nvidia-smi` used memory in MiB sampled during the [j01] run (its first and last value are 3,142 and
-  its last level, 26,951, equals [j01]'s `gpu_after.txt`), it rises steadily to 26,095, then reaches
-  28,593 for one sample (sample 169), early enough to be start-up, though the file cannot say which phase.
-  After that it moves between 24,405 and 27,205 and ends at 26,887-26,951. Above the 3,142 baseline the
-  peak is 24.9 GiB, more than a 24 GB card has; the later maximum is 23.5 GiB and the final level
-  23.2-23.3 GiB. Whether the server would get by with less on a card where the limit is physical is not
-  known.
+[`bench/fit_check.sh`](bench/fit_check.sh) starts the recipe, samples memory from before the start, sends
+a 448x448 image and two 2048x1536 images (skipped when the recipe turns images off), two concurrent
+512-token answers and a prompt that fills about 85% of the context, and writes
+`field-reports/fit-<gpu>-<recipe>-<date>/fit.md`. Please paste that file into an issue, a failed start
+included. On a machine with several NVIDIA GPUs it watches GPU 0 and pins the server to it (`GPU_ID=1` for
+another); that path was not exercised, our machine has one GPU. [n01] and [n02] each hold 628 samples,
+about 157 s at the nominal 250 ms. Both name commit `eea1275`: that is the commit the working tree was
+based on, and the recipes, the four patches and `fit_check.sh` itself were not yet committed, so that
+commit alone does not reproduce them. The script now marks such a tree with `-dirty`. Not known:
 
-The budget is not part of `recipes/fast-24gb.env`. To repeat the emulation on a larger card:
-`GPU_UTIL=0.485 IMAGE=qwen4-fast:dev scripts/serve_recipe.sh recipes/fast-24gb.env`. On a real 24 GB card
-run the recipe as it is and please [report](docs/field-tests.md) what happens, a failed start included.
-`single-user.env` loads 23.1 GiB of weights and was not tried under this budget.
+- **Whether it fits a real 24 GB card.** What the driver holds back there was not measured, and a desktop
+  session or a browser on the same GPU can use up the 0.75-0.8 GiB that is left.
+- **The text recipe beyond one screening run.** 274.2 / 290.3 tok/s with its flags at 16k context and a
+  47,051-token pool ([m01]); no full run and no quality battery. The vision recipe has one full run
+  through the built image ([n03]): 269.9-274.3 / 289.5-291.3 tok/s at one stream, 411 tok/s end to end
+  at two, perplexity 7.413, GSM8K 97.5% of 200 (the 48 GB recipes: 98.5%; the difference is two
+  questions). Its long-context step failed on a script fault since fixed (the default haystack did not
+  fit 16k); [n01] has the long prompt.
+- **A larger pool.** The text recipe with a 1.4 GiB pool (71,810 tokens) peaked at 23.53 GiB and was cut
+  back ([fit.md](results/n02a-fit-check-text-1.4GiB-pool/fit.md)). `single-user.env` was not tried.
+
+How the recipes were arrived at: five runs with [`scripts/memtrace_run.sh`](scripts/memtrace_run.sh), all
+at 16k context with the calibrated int4 head, the fused kernels, `VLLM_LOW_MEMORY_LOAD=1` and the
+embedding in host memory. Each trace is a column of MiB readings that starts at the baseline.
+
+| run | differs in | KV pool, tokens | after the weights | peak | where the peak is |
+|---|---|---|---|---|---|
+| [m01] | text only, 4 slots, vLLM's budget set to 23.01 GiB by `--gpu-memory-utilization 0.485` | 47,051 | 21.00 GiB | 23.16 GiB | during the benchmark ([trace](results/m01-fit24-load-patches-memtrace.txt)) |
+| [m02] | vision on, 4 slots, 1 GiB pool, drafter experts 4-bit | 30,667 | 21.71 GiB | 24.10 GiB | a spike of about 5 s right after the weights; 23.15 GiB during the benchmark ([trace](results/m02-fit24-vision-memtrace.txt)) |
+| [m03] | vision on, 4 slots, 0.75 GiB pool | 23,105 | 22.02 GiB | 24.56 GiB | the same spike; 23.24 GiB during the benchmark ([trace](results/m03-fit24-vision-memtrace.txt)) |
+| [m04] | [m03] plus `--skip-mm-profiling` | 23,105 | 21.87 GiB | 23.75 GiB | no spike; 23.55 GiB in warm-up, 23.24 GiB in the benchmark, 23.75 GiB in the last 12 samples ([trace](results/m04-fit24-vision-memtrace.txt)) |
+| [m05] | the settings of `fast-24gb.env` | 18,484 | 21.54 GiB | 23.19 GiB | 22.71 GiB up to the end of the benchmark, 23.19 GiB in the last 136 samples ([trace](results/m05-fit24-vision-memtrace.txt)) |
+
+The traces have no timestamps; the phases are placed by the shape of the curve and the times in
+`server.log`. The benchmark levels of [m02] to [m04] are also the readings in their `gpu_after.txt`. Each
+`env.txt` records both the built image and a mounted patched tree. [m04] and [m05] were sent more
+requests after the benchmark. Of those the repository holds the needle test of [m05]: 15 of 15
+found in haystacks of 12.6k-14.3k tokens ([longctx_m05.json](results/m05-fit24-vision/longctx_m05.json)).
+That the others were 448x448 and 2048x1536 images and two concurrent streams, and that the 23.75 GiB of
+[m04] came with a 2048x1536 image, is from the notes of the day; [n01] repeats those requests on record.
+
+What brings the peak down to 23.2 GiB:
+
+- **`VLLM_LOW_MEMORY_LOAD=1`** ([low-memory-load](patches/low-memory-load.patch),
+  [lm-head-host-staging](patches/lm-head-host-staging.patch),
+  [mtp-borrows-target-tables](patches/mtp-borrows-target-tables.patch)). Without it the load of [j01]
+  peaked at 24.85 GiB; in [m01] no reading during the weight load is above 21.6 GiB (the next item
+  included). The patch headers read three causes off the [j01] trace: memory that stays reserved
+  after each layer is converted, 2.4 GiB while the output head is converted on the GPU, and 1.9 GiB of
+  drafter tables that are built and thrown away. The three were not measured apart, and neither was the
+  cost in load time.
+- **`--cpu-offload-gb 1 --cpu-offload-params embed_tokens`**
+  ([embed-tokens-host](patches/embed-tokens-host.patch)): the input embedding, 0.95 GiB, stays in pinned
+  host memory. "Model loading took" falls from 20.76 GiB
+  ([j01]) to 19.81 GiB ([m01]); the screening rates are 274.2 / 290.3 against 274.7 / 297.8 tok/s.
+- **`--skip-mm-profiling`**: [m04] differs from [m03] only in this flag and has no spike, so the spike is
+  vLLM's start-up pass with a dummy image.
+- **4-bit experts in the MTP drafter** (`quantization_config` in the speculative config,
+  [dflash2-cost-knobs](patches/dflash2-cost-knobs.patch)): "Model loading took" 20.33 GiB ([m02], [m05])
+  against 20.66 GiB ([m03], [m04]).
+- **A fixed, small KV pool and 2 slots** (`--kv-cache-memory-bytes`): 0.6 GiB where [m04] had 0.75 GiB and
+  4 slots. The text recipe drops the vision tower instead (19.81 against 20.66 GiB with the same drafter)
+  and spends that on a 1.1 GiB pool.
+
+Earlier attempts, before these patches, emulated the card with `--gpu-memory-utilization 0.485` (23.01 GiB
+for vLLM's planning; it does not limit what the process takes). `fast-4bit.env` with vision on had no room
+for a KV cache at 32k context ([p07](results/p07-FAILED-24gb-budget/error.txt)), at 16k
+([p08](results/p08-FAILED-24gb/error.txt)) or at 8k with 23.7 GiB
+([p09](results/p09-FAILED-24gb/error.txt)). With the int4 head, 16k context, 4 slots and text only the
+server started with a KV pool of 21,005 tokens ([p11], 256.6 / 277.2 tok/s) and, through the built image
+with the calibrated head and fused kernels, 21,425 tokens ([j01], 274.7 / 297.8 tok/s). But the
+[trace of j01](results/j01-24gb-memtrace.txt) reaches 28,593 MiB at sample 169, 24.85 GiB above the
+baseline and more than a 24 GB card has; after that it stays at or below 23.5 GiB. That load peak is what
+the patches remove. The table of these runs is in [docs/what-did-not-work.md](docs/what-did-not-work.md).
 
 ## What did not work
 
@@ -462,11 +526,13 @@ which measurements misled, each with its evidence.
 Only one card has been measured. [docs/field-tests.md](docs/field-tests.md) is a protocol of about 15
 minutes per recipe (`bench/field_report.sh`) that writes a report to paste into an issue. The first
 [report](results/field-report-rtx6000ada-fast-4bit/report.md) is this card running `fast-4bit.env` on the
-stock image.
+stock image. For the question "does it fit my card", `bench/fit_check.sh` took about 3 minutes on our card and
+reports the memory peak ([24 GB cards](#24-gb-cards)); a report from a real 24 GB card is what is missing
+most.
 
 ## Patches
 
-[patches/series](patches/series) lists seven patches against vLLM `0.1.dev26393+gf247de72b`, applied in
+[patches/series](patches/series) lists eleven patches against vLLM `0.1.dev26393+gf247de72b`, applied in
 order by the [Dockerfile](Dockerfile) with `patch --fuzz 0`. Each patch is inactive unless the setting
 named below is given. That a patched server is numerically identical to the stock one was not shown: with
 the same flags, greedy output of the patched tree matched the stock image on 2 of 8 prompts ([q05] and
@@ -481,9 +547,14 @@ the same flags, greedy output of the patched tree matched the stock image on 2 o
 | [lm-head-capture-and-load](patches/lm-head-capture-and-load.patch) | collects the head's input statistics (`VLLM_LM_HEAD_CAPTURE_DIR`); loads a precomputed int4 head (`VLLM_LM_HEAD_INT4_FILE`) | perplexity 7.463 to 7.403 at the same speed (rows 10 and 14) | off |
 | [dflash2-cost-knobs](patches/dflash2-cost-knobs.patch) | `quantization_config` inside the speculative config, to quantize chosen layers of a drafter | not measured alone; see rows 11 and 15 | off |
 | [hc-fused-sm89](patches/hc-fused-sm89.patch) | fused hyper-connection kernels on sm_89 (`VLLM_QWEN4_HC_FUSED_SM89=1`) | +7% without speculation, +4-9% with MTP-2 ([above](#where-a-step-goes)) | off |
+| [low-memory-load](patches/low-memory-load.patch) | releases the allocator cache after each layer converted at load (`VLLM_LOW_MEMORY_LOAD=1`) | with the two below and the embedding patch: peak including load 23.16 GiB ([m01]) where the load of [j01] reached 24.85 GiB ([24 GB cards](#24-gb-cards)); not measured apart | off |
+| [lm-head-host-staging](patches/lm-head-host-staging.patch) | the int4 head is quantized from host memory instead of from a 0.95 GiB copy on the GPU | same | off; same variable |
+| [mtp-borrows-target-tables](patches/mtp-borrows-target-tables.patch) | the MTP drafter no longer builds its own embedding and head (2 x 0.95 GiB) before taking the main model's | same | off; same variable |
+| [embed-tokens-host](patches/embed-tokens-host.patch) | `--cpu-offload-gb 1 --cpu-offload-params embed_tokens` keeps the input embedding in pinned host memory | "Model loading took" 20.76 to 19.81 GiB ([j01], [m01]); 274.2 / 290.3 against 274.7 / 297.8 tok/s, screening | off |
 
 The "How checked" notes in the patch headers describe the CPU-only checks made when each patch was
-written; some still say the patch has not run on a GPU. The GPU results are the runs listed here. The MTP
+written; some still say the patch has not run on a GPU, and the four low-memory patches add a note on the
+GPU runs made since. The GPU results are the runs listed here. The MTP
 schedule in `multi-user.env` (`num_speculative_tokens_per_batch_size`) is a stock vLLM option, not a patch.
 
 ## Licence and credits
@@ -534,3 +605,12 @@ Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 [i03]: results/i03-dflash2-all-full/bench.txt
 [i04]: results/i04-mtp-schedule-all-full/bench.txt
 [j01]: results/j01-24gb-patched-image/bench.txt
+[l01]: results/l01-single-user-128k/bench.txt
+[m01]: results/m01-fit24-load-patches/bench.txt
+[m02]: results/m02-fit24-vision/bench.txt
+[m03]: results/m03-fit24-vision/bench.txt
+[m04]: results/m04-fit24-vision-noprofile/bench.txt
+[m05]: results/m05-fit24-vision/bench.txt
+[n03]: results/n03-fast-24gb-built-image/bench.txt
+[n01]: results/n01-fit-check-fast-24gb/fit.md
+[n02]: results/n02-fit-check-fast-24gb-text/fit.md

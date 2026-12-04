@@ -52,6 +52,9 @@
 #   lm_head, embed_tokens (shared from the target) and the unused
 #   mask_embedding are absent from the checkpoint.
 # Not run: any GPU forward, weight load, acceptance or throughput measurement.
+# Since run on a GPU (RTX 6000 Ada, sm_89): the DFlash2 drafter loads and serves through
+# these taps: 312-314 / 336-362 tok/s at one stream, GSM8K 98.5% of 200
+# (results/i03-dflash2-all-full). Result directories are those of the qwen4-fast repository.
 #
 # Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
 #   patch -p1 --fuzz 0 -d <site-packages>

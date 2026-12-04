@@ -60,6 +60,10 @@
 # Measured cold on an RTX 6000 Ada (experimental/hc_fused_coldbench.py), ms per
 # 81-module pass, unfused / both fused: M=1 1.40 / 1.01, M=4 1.35 / 1.01,
 # M=8 1.35 / 1.06, M=16 1.37 / 1.45 (up kernel only: 1.24).
+# Since run on a GPU (RTX 6000 Ada, sm_89): the kernels launch and capture into the
+# CUDA graph and decode is 6-7% faster with them; the final recipes run with them
+# (results/i03-dflash2-all-full, results/i04-mtp-schedule-all-full: GSM8K and perplexity
+# as without). Result directories are those of the qwen4-fast repository.
 #
 # Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
 #   patch -p1 --fuzz 0 -d <site-packages>
