@@ -380,6 +380,34 @@ decode at 364.2 (greedy) and 359.8 (default sampling). With the short benchmark 
 312-314 / 336-362; the prompts differ, so this shows no slowdown with a long prompt, not a gain. The folder
 holds the benchmark output only, no `env.txt` and no `server.log`.
 
+### Tool calling
+
+[`bench/toolcall.py`](bench/toolcall.py) plays 88 scripted scenarios against the server with 32 tools in
+the request (file system, shell, SQL, tickets, calendar, e-mail, web and vector search; about 8,200
+prompt tokens before the user speaks): single calls, argument extraction, cases where no tool should be
+called, chains, parallel calls, recovery from tool errors, long tool results and strict schemas. Tools
+answer from a fixed script, a check per scenario decides pass or fail. Each scenario was run three times
+per recipe, greedy, thinking on, four at a time ([results/t01-toolcall](results/t01-toolcall/)):
+
+| recipe | passed | invalid JSON | invented tools | calls outside the schema |
+|---|---|---|---|---|
+| `stock.env` (official FP8 weights, MTP-3) | 243 / 264 (92.0%) | 0 | 0 | 0 |
+| `multi-user.env` (4-bit, calibrated head, MTP) | 249 / 264 (94.3%) | 0 | 0 | 0 |
+| `single-user.env` (4-bit, DFlash2 drafter) | 245 / 264 (92.8%) | 0 | 0 | 1 |
+
+The three rows are not distinguishable: between the stock and the multi-user run one scenario flips
+(to the 4-bit side), eight differ only in how often they pass out of three, and three fail everywhere
+(`single/read-file`, `extract/sql-params`, `schema/sql-mixed`), which points at the check or the scenario
+before it points at the model. So the battery found no loss of tool-calling ability from the 4-bit
+recipes; it cannot show that there is none. The battery is new: before these runs it had only met a
+scripted endpoint ([`bench/test_toolcall.py`](bench/test_toolcall.py)), its final-answer checks are
+keyword based, and 88 scenarios make one flip worth 1.1 points. To compare two servers yourself:
+
+```bash
+python3 bench/toolcall.py a --url http://127.0.0.1:18040 --repeat 3 -c 4 --out results/x   # then the same as "b"
+python3 bench/toolcall.py compare results/x/toolcall_a.json results/x/toolcall_b.json
+```
+
 ## Where a step goes
 
 One decode step without speculation, 4-bit model with the calibrated int4 head, fused kernels off,

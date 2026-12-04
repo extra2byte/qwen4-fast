@@ -1,0 +1,19 @@
+FAIL single/read-file (3/3): the final answer misreports the replica count
+FAIL extract/sql-params (3/3): sql_query: argument params ["1500.50", "TRY"]: wanted [1500.5, "TRY"]
+FAIL extract/web-search (3/3): web_search: argument max_results 10: wanted the number 3
+FAIL extract/email-tr (1/3): email_send: argument bcc null: wanted exactly the addresses muhasebe@ornek.com.tr
+FAIL parallel/mixed-three (1/3): the independent calls were not issued in the same turn
+FAIL recover/label-422 (1/3): the final answer does not mention that the label urgent does not exist or was not applied
+FAIL longctx/changelog (1/3): the final answer credits 2.14.3 with the partial refunds
+FAIL schema/write-escapes (3/3): step limit (5) reached without a final answer
+FAIL schema/sql-mixed (3/3): sql_query: argument params ["48213", "shipped", false, null]: wanted [48213, "shipped", false, null] with these JSON types
+SINGLE     36/39    92.3%  unstable 0  invalid_json 0  schema 0  hallucinated 0  unnecessary 0  leaked 0  truncated 0  steps 2.00  out_tokens 7582
+EXTRACT    29/36    80.6%  unstable 1  invalid_json 0  schema 0  hallucinated 0  unnecessary 12  leaked 0  truncated 0  steps 2.33  out_tokens 18429
+ABSTAIN    51/51   100.0%  unstable 0  invalid_json 0  schema 0  hallucinated 0  unnecessary 5  leaked 0  truncated 0  steps 1.20  out_tokens 8504
+CHAIN      36/36   100.0%  unstable 0  invalid_json 0  schema 0  hallucinated 0  unnecessary 4  leaked 0  truncated 0  steps 3.44  out_tokens 14361
+PARALLEL   20/21    95.2%  unstable 1  invalid_json 0  schema 0  hallucinated 0  unnecessary 1  leaked 0  truncated 0  steps 2.05  out_tokens 6152  sequential 1
+RECOVER    29/30    96.7%  unstable 1  invalid_json 0  schema 0  hallucinated 0  unnecessary 24  leaked 0  truncated 0  steps 3.57  out_tokens 9270
+LONGCTX    20/21    95.2%  unstable 1  invalid_json 0  schema 1  hallucinated 0  unnecessary 0  leaked 0  truncated 0  steps 2.33  out_tokens 4677
+SCHEMA     24/30    80.0%  unstable 0  invalid_json 0  schema 0  hallucinated 0  unnecessary 15  leaked 0  truncated 0  steps 2.30  out_tokens 10409
+TOTAL     245/264   92.8%  unstable 4  invalid_json 0  schema 1  hallucinated 0  unnecessary 61  leaked 0  truncated 0  steps 2.33  out_tokens 79384  sequential 1
+wrote results/t01-toolcall/toolcall_single-user.json in 188s (32 tools, 88 scenarios x 3, ~8203 prompt tokens per first request, battery 5b44ad4c7b29)
