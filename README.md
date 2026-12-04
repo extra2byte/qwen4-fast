@@ -15,7 +15,31 @@ tokens, thinking on, second pass after a restart ([bench/q4bench.py](bench/q4ben
 
 | setup | default sampling | greedy | tokens/step | GSM8K (200) | PPL |
 |---|---|---|---|---|---|
-| stock: official FP8 checkpoint, MTP-3, 32k context | 139 tok/s | 153 tok/s | 2.13 / 2.34 | 98.5% | 7.195 |
+| no speculation | 114 tok/s | 115 tok/s | 1 | 98.5% | 7.195 |
+| stock: official FP8 checkpoint, MTP-3 | 139 tok/s | 153 tok/s | 2.13 / 2.34 | 98.5% | 7.195 |
+| MTP-2 | 156 tok/s | 162 tok/s | 2.12 / 2.20 | same weights | same weights |
+| MTP-2 + 4-bit draft head (two flags, no patch) | 175 tok/s | 183 tok/s | 2.09 / 2.19 | same weights | same weights |
+| + 4-bit dense trunk at load time (one flag) | **207 tok/s** | **223 tok/s** | 2.03 / 2.20 | 98.0% | 7.273 |
+
+All rows: 32k context, single stream. The rows below the stock recipe are screening runs (one kept pass
+after one discarded pass); run-to-run spread is about 2%, so differences under 5% are not established.
+The third MTP draft costs more than it returns on this card. The 4-bit trunk moves perplexity by +1.1%;
+GSM8K differs by one question in 200. Nothing longer than 2,048 tokens of context has been checked yet
+(`bench/longctx.py` is being run now), and speculative output is not token-identical to non-speculative
+output, so nothing here is called lossless.
+
+The trunk row is this flag on the stock image, with the Gated DeltaNet and attention projections
+quantized to NVFP4 weights at load time and run through Marlin:
+
+```
+--quantization-config '{"targets": {
+  "re:.*\\.linear_attn\\.(in_proj_qkvz|in_proj_qkv|in_proj_z|out_proj)$": "nvfp4_weight_only",
+  "re:.*\\.self_attn\\.(qkv_proj|q_proj|k_proj|v_proj|o_proj)$": "nvfp4_weight_only",
+  "re:.*\\.self_attn\\.indexer\\.index_qk_proj$": "nvfp4_weight_only"}}'
+--speculative-config '{"method":"mtp","num_speculative_tokens":2,"index_share_for_mtp_iteration":true,"draft_lm_head_quantization":"nvfp4"}'
+```
+
+It also frees memory: weights 38.3 -> 35.7 GiB, KV pool 64k -> 137k tokens.
 
 Two things the stock recipe shows on this card:
 
@@ -29,13 +53,15 @@ Two things the stock recipe shows on this card:
 
 ## What is being built
 
-- 4-bit dense trunk and `lm_head` at load time, through vLLM's online quantization
-  ([patches/qwen4-lm-head-quant.patch](patches/qwen4-lm-head-quant.patch)).
+- A quantized target `lm_head` ([patches/qwen4-lm-head-quant.patch](patches/qwen4-lm-head-quant.patch)); the int4
+  head path currently asserts on sm_89 ([log](results/p01-FAILED-int4-head/server.log)).
+- 4-bit routed experts.
 - A draft vocabulary for the MTP drafter: it scores a counted slice of the head instead of all 248,320
   rows ([patches/mtp-draft-vocab.patch](patches/mtp-draft-vocab.patch), `prepare/build_draft_vocab.py`).
 - DFlash2 drafting, context lookup, MTP depth and kernel choices for sm_89.
 
-None of these has a published number yet.
+The draft vocabulary measured +2% with a borrowed id list, inside the noise; it is being re-counted on
+Qwen4's own outputs before it gets a row.
 
 ## Run it
 

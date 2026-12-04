@@ -1,0 +1,9 @@
+# p03-dense4bit-mtp2-drafthead4bit  2026-12-04T12:02:31Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 12:02:31 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 p03-dense4bit-mtp2-drafthead4bit pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=221.5 tok/s | decode(C/meanTPOT)=224.9 | per-stream 201.2-254.3 | tok/step=2.20 | meanTTFT=46 ms | tokens=7853 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 12:03:06 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 p03-dense4bit-mtp2-drafthead4bit
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=203.4 tok/s | decode(C/meanTPOT)=206.8 | per-stream 182.3-242.5 | tok/step=2.03 | meanTTFT=41 ms | tokens=7653 finish=length,stop count=usage
+# 2026-12-04 12:03:44 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 p03-dense4bit-mtp2-drafthead4bit
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=219.7 tok/s | decode(C/meanTPOT)=222.7 | per-stream 199.3-252.3 | tok/step=2.20 | meanTTFT=40 ms | tokens=7853 finish=length,stop count=usage

@@ -1,1 +1,9 @@
 == q01-nospec 11:35:29
+   exit 0 ROW C1 T=default thinking=default max_tokens=1024 | e2e=113.4 tok/s | decode(C/meanTPOT)=113.8 | per-stream 113.2-114.1 | tok/step=- | meanTTFT=38 ms  ROW C1 T=0 thinking=default max_tokens=1024 | e2e=114.7 tok/s | decode(C/meanTPOT)=115.1 | per-stream 114.9-115.8 | tok/step=- | meanTTFT=38 ms | toke 
+== q04-mtp3-drafthead-nvfp4 11:41:42
+   exit 0 ROW C1 T=default thinking=default max_tokens=1024 | e2e=167.6 tok/s | decode(C/meanTPOT)=170.5 | per-stream 146.0-198.0 | tok/step=2.19 | meanTTFT=45  ROW C1 T=0 thinking=default max_tokens=1024 | e2e=176.3 tok/s | decode(C/meanTPOT)=178.7 | per-stream 140.6-211.8 | tok/step=2.31 | meanTTFT=40 ms | t 
+== q03-mtp2 11:46:52
+   exit 0 ROW C1 T=default thinking=default max_tokens=1024 | e2e=154.3 tok/s | decode(C/meanTPOT)=156.3 | per-stream 134.0-171.9 | tok/step=2.12 | meanTTFT=45  ROW C1 T=0 thinking=default max_tokens=1024 | e2e=159.5 tok/s | decode(C/meanTPOT)=161.8 | per-stream 144.0-177.3 | tok/step=2.20 | meanTTFT=51 ms | t 
+== q05-mtp2-drafthead-nvfp4 11:52:13
+   exit 0 ROW C1 T=default thinking=default max_tokens=1024 | e2e=172.9 tok/s | decode(C/meanTPOT)=174.9 | per-stream 146.1-195.6 | tok/step=2.09 | meanTTFT=43  ROW C1 T=0 thinking=default max_tokens=1024 | e2e=180.6 tok/s | decode(C/meanTPOT)=183.1 | per-stream 164.4-201.3 | tok/step=2.19 | meanTTFT=44 ms | t 
+queue A done 11:57:17

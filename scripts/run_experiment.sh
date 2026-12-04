@@ -76,5 +76,6 @@ fi
 nvidia-smi --query-gpu=memory.used,memory.total,temperature.gpu,power.draw --format=csv,noheader > "$OUT/gpu_after.txt"
 if [ "$QUALITY" = 1 ]; then
   python3 "$REPO/bench/quality.py" "$LABEL" --url "$URL" --out "$OUT" 2>&1 | tee "$OUT/quality.txt"
+  python3 "$REPO/bench/longctx.py" "$LABEL" --url "$URL" --out "$OUT" 2>&1 | tee "$OUT/longctx.txt"
 fi
 echo "results in $OUT"

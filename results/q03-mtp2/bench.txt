@@ -1,0 +1,9 @@
+# q03-mtp2  2026-12-04T11:49:44Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 11:49:44 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 q03-mtp2 pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=161.4 tok/s | decode(C/meanTPOT)=163.6 | per-stream 145.8-178.9 | tok/step=2.20 | meanTTFT=50 ms | tokens=7637 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 11:50:31 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 q03-mtp2
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=154.3 tok/s | decode(C/meanTPOT)=156.3 | per-stream 134.0-171.9 | tok/step=2.12 | meanTTFT=45 ms | tokens=7674 finish=length,stop count=usage
+# 2026-12-04 11:51:21 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 q03-mtp2
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=159.5 tok/s | decode(C/meanTPOT)=161.8 | per-stream 144.0-177.3 | tok/step=2.20 | meanTTFT=51 ms | tokens=7637 finish=length,stop count=usage

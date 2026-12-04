@@ -1,0 +1,9 @@
+# q04-mtp3-drafthead-nvfp4  2026-12-04T11:44:34Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 11:44:34 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 q04-mtp3-drafthead-nvfp4 pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=177.8 tok/s | decode(C/meanTPOT)=180.5 | per-stream 142.1-213.4 | tok/step=2.31 | meanTTFT=48 ms | tokens=7834 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 11:45:18 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 q04-mtp3-drafthead-nvfp4
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=167.6 tok/s | decode(C/meanTPOT)=170.5 | per-stream 146.0-198.0 | tok/step=2.19 | meanTTFT=45 ms | tokens=7613 finish=length,stop count=usage
+# 2026-12-04 11:46:04 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 q04-mtp3-drafthead-nvfp4
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=176.3 tok/s | decode(C/meanTPOT)=178.7 | per-stream 140.6-211.8 | tok/step=2.31 | meanTTFT=40 ms | tokens=7834 finish=length,stop count=usage
