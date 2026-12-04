@@ -45,6 +45,8 @@ So this recipe does not fit a 24 GB card as it is. It needs about 0.5-1 GiB more
 | Concurrency rows above 8 streams in the first ladder | The prompt file has 8 prompts, so "C16", "C32" and "C64" ran 8 streams each (809-827 tok/s, the C8 number). `run_experiment.sh` now repeats the prompt set. |
 | Screening rows quoted as the result | The 4-bit recipe read 238 / 257 tok/s in a one-pass screening run and 229-241 / 246-250 over the three passes of the full protocol. Quote the range. |
 
+| "Speculative greedy output equals the non-speculative output" as a health check | It cannot work on this stack. Of 8 prompts, 0 were identical between: stock FP8 with MTP-3 and without speculation (common prefix 4%); the 4-bit model with MTP-2 or DFlash2 and without (5-7%); and the same configuration after a restart (8%). The diverging texts are equivalent continuations in the reasoning text ("implementing an LRU cache" against ": LRU cache"), so near-ties flip on rounding, and batch-invariant mode does not exist for this model. A broken rollback has to be caught by the quality battery run with the drafter on. |
+
 ## Tooling
 
 | what | what happened |

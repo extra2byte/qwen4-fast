@@ -21,13 +21,23 @@ tokens, thinking on, second pass after a restart ([bench/q4bench.py](bench/q4ben
 | MTP-2 + 4-bit draft head (two flags, no patch) | 175 tok/s | 183 tok/s | 2.09 / 2.19 | same weights | same weights |
 | + 4-bit dense trunk at load time (one flag) | 207 tok/s | 223 tok/s | 2.03 / 2.20 | 98.0% | 7.273 |
 | + 4-bit routed experts at load time (`recipes/fast-4bit.env`) | **229-241 tok/s** | **246-257 tok/s** | 2.0-2.1 / 2.1-2.2 | 98.5% | 7.345 |
-| + int4 target `lm_head` (`recipes/fast-4bit-head.env`, needs two patches) | **262 tok/s** | **280 tok/s** | 2.05 / 2.20 | 97.5% | 7.463 |
+| + int4 target `lm_head` (`recipes/fast-4bit-head.env`, needs two patches) | **255-265 tok/s** | **277-280 tok/s** | 2.0-2.1 / 2.2 | 97.5% | 7.463 |
+| 4-bit, no speculation (reference) | 157 tok/s | 160 tok/s | 1 | | |
+| 4-bit + DFlash2 drafter, BF16 head (needs `qwen4-dflash2-taps.patch`) | 249-256 tok/s | 265-285 tok/s | 2.8-2.9 / 3.0-3.1 | | |
 
 All rows: 32k context, single stream. The rows below the stock recipe are screening runs (one kept pass
 after one discarded pass); run-to-run spread is about 2%, so differences under 5% are not established.
 The third MTP draft costs more than it returns on this card. The 4-bit trunk moves perplexity by +1.1%;
-GSM8K differs by one question in 200. Speculative output is not token-identical to non-speculative
-output, so nothing here is called lossless.
+GSM8K differs by one question in 200. Greedy output is not reproducible here in any configuration:
+the stock recipe diverges from its own no-speculation run within the first 4% of the text, and the same
+configuration started twice diverges as early (`bench/compare_outputs.py`,
+[details](docs/what-did-not-work.md)). Every emitted token is checked by the target model, but nothing
+here is called lossless or bit-exact.
+
+DFlash2 depends on the prompt far more than MTP does (greedy, one pass): 446 tok/s on the maths prompt,
+300-350 on code, JSON and a summary that quotes its input, 225-260 on prose. With the int4 head on top it
+read 300 / 318 tok/s in one screening pass; the full protocol and the quality battery for that
+combination are running. At 8 concurrent streams DFlash2 is behind MTP-2 (743 against 903 tok/s).
 
 The trunk row is this flag on the stock image, with the Gated DeltaNet and attention projections
 quantized to NVFP4 weights at load time and run through Marlin:

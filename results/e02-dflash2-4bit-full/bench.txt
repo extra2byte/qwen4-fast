@@ -1,0 +1,22 @@
+# e02-dflash2-4bit-full  2026-12-04T13:28:37Z
+# pass 1 (discard: includes compilation)
+# 2026-12-04 13:28:37 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 e02-dflash2-4bit-full pass1
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=252.3 tok/s | decode(C/meanTPOT)=256.5 | per-stream 198.8-382.6 | tok/step=2.85 | meanTTFT=40 ms | tokens=7909 finish=length,stop count=usage
+# 2026-12-04 13:29:09 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 e02-dflash2-4bit-full pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=279.2 tok/s | decode(C/meanTPOT)=285.2 | per-stream 213.8-395.5 | tok/step=3.14 | meanTTFT=37 ms | tokens=7845 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 13:29:37 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 e02-dflash2-4bit-full
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=251.2 tok/s | decode(C/meanTPOT)=256.0 | per-stream 193.0-380.1 | tok/step=2.86 | meanTTFT=38 ms | tokens=7897 finish=length,stop count=usage
+# 2026-12-04 13:30:09 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 e02-dflash2-4bit-full
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=261.4 tok/s | decode(C/meanTPOT)=264.9 | per-stream 199.2-355.6 | tok/step=2.98 | meanTTFT=38 ms | tokens=8036 finish=length,stop count=usage
+# 2026-12-04 13:30:39 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 e02-dflash2-4bit-full
+ROW C2 T=default thinking=default max_tokens=1024 | e2e=376.2 tok/s | decode(C/meanTPOT)=397.0 | per-stream 140.2-284.8 | tok/step=2.73 | meanTTFT=52 ms | tokens=7634 finish=length,stop count=usage
+# 2026-12-04 13:31:00 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 e02-dflash2-4bit-full
+ROW C4 T=default thinking=default max_tokens=1024 | e2e=507.3 tok/s | decode(C/meanTPOT)=645.7 | per-stream 111.0-241.8 | tok/step=2.79 | meanTTFT=72 ms | tokens=7627 finish=length,stop count=usage
+# 2026-12-04 13:31:15 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 e02-dflash2-4bit-full
+ROW C8 T=default thinking=default max_tokens=1024 | e2e=743.2 tok/s | decode(C/meanTPOT)=945.4 | per-stream 97.9-160.1 | tok/step=2.82 | meanTTFT=125 ms | tokens=7863 finish=length,stop count=usage
+# pass 3 (repeat of C1, to show the spread)
+# 2026-12-04 13:31:26 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 e02-dflash2-4bit-full pass3
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=244.9 tok/s | decode(C/meanTPOT)=249.4 | per-stream 190.1-359.4 | tok/step=2.79 | meanTTFT=42 ms | tokens=7866 finish=length,stop count=usage
+# 2026-12-04 13:31:58 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 e02-dflash2-4bit-full pass3
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=264.4 tok/s | decode(C/meanTPOT)=270.8 | per-stream 191.4-408.9 | tok/step=2.99 | meanTTFT=38 ms | tokens=7849 finish=length,stop count=usage

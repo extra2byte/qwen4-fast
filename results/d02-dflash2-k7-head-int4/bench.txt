@@ -1,0 +1,9 @@
+# d02-dflash2-k7-head-int4  2026-12-04T13:15:44Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 13:15:44 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 d02-dflash2-k7-head-int4 pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=296.8 tok/s | decode(C/meanTPOT)=305.6 | per-stream 225.0-423.4 | tok/step=2.82 | meanTTFT=42 ms | tokens=7708 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 13:16:10 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 d02-dflash2-k7-head-int4
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=292.6 tok/s | decode(C/meanTPOT)=299.6 | per-stream 223.6-431.1 | tok/step=2.83 | meanTTFT=42 ms | tokens=7720 finish=length,stop count=usage
+# 2026-12-04 13:16:36 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 d02-dflash2-k7-head-int4
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=311.5 tok/s | decode(C/meanTPOT)=317.6 | per-stream 243.3-459.5 | tok/step=3.00 | meanTTFT=39 ms | tokens=7787 finish=length,stop count=usage

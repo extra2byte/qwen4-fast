@@ -2,3 +2,4 @@ qwen4-lm-head-quant.patch
 mtp-draft-vocab.patch
 lm-head-int4-sm89.patch
 qwen4-dflash2-taps.patch
+lm-head-capture-and-load.patch

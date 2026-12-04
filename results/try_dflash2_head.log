@@ -1,0 +1,4 @@
+exit 0
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=296.8 tok/s | decode(C/meanTPOT)=305.6 | per-stream 225.0-423.4 | tok/step=2.82 | meanTTFT=42 ms | tokens=7708 finish=le
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=292.6 tok/s | decode(C/meanTPOT)=299.6 | per-stream 223.6-431.1 | tok/step=2.83 | meanTTFT=42 ms | tokens=7720 fin
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=311.5 tok/s | decode(C/meanTPOT)=317.6 | per-stream 243.3-459.5 | tok/step=3.00 | meanTTFT=39 ms | tokens=7787 finish=le

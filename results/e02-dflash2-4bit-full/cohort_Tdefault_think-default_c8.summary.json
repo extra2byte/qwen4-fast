@@ -1,0 +1,29 @@
+{
+ "label": "e02-dflash2-4bit-full",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "url_path": "/v1/chat/completions",
+ "temperature": "default",
+ "thinking": "default",
+ "max_tokens": 1024,
+ "time": "2026-12-04T13:31:25+0000",
+ "c": 8,
+ "n": 8,
+ "wall_s": 10.579596173018217,
+ "tokens": 7863,
+ "e2e_tps": 743.2230750029461,
+ "mean_tpot_ms": 8.461830317829708,
+ "median_tpot_ms": 8.897649087394175,
+ "decode_tps": 945.4219358598343,
+ "stream_tps_min": 97.89443607977044,
+ "stream_tps_max": 160.11380457952652,
+ "mean_ttft_ms": 124.50474547222257,
+ "tok_per_step": 2.8241837100825258,
+ "draft_accept_rate": 0.26059767286893226,
+ "finish": [
+  "length",
+  "stop"
+ ],
+ "counted": [
+  "usage"
+ ]
+}

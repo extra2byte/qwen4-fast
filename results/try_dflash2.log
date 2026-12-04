@@ -1,0 +1,8 @@
+first launch failed (exit 1), block size N=2240
+    raise RuntimeError(
+RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+retry with --block-size 2304
+exit 0
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=278.6 tok/s | decode(C/meanTPOT)=284.9 | per-stream 196.1-408.6 | tok/step=3.12 | meanTTFT=39 ms | tokens=7884 finish=le
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=250.5 tok/s | decode(C/meanTPOT)=254.5 | per-stream 193.7-357.5 | tok/step=2.84 | meanTTFT=39 ms | tokens=7738 fin
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=276.0 tok/s | decode(C/meanTPOT)=280.6 | per-stream 224.5-445.7 | tok/step=3.12 | meanTTFT=38 ms | tokens=7917 finish=le
