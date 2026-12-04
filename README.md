@@ -49,10 +49,14 @@ download.
 Concurrency, same recipe at a 131k context (end-to-end output rate; the stock recipe stops at 270 tok/s
 because requests queue for memory):
 
-| streams | 1 | 2 | 4 | 8 |
-|---|---|---|---|---|
-| stock recipe | 137 | 218 | 267 | 270 |
-| `fast-4bit` | 237 | 388 | 599 | 808 |
+| streams | 1 | 2 | 4 | 8 | 16 | 32 | 64 |
+|---|---|---|---|---|---|---|---|
+| stock recipe | 137 | 218 | 267 | 270 | - | - | - |
+| `fast-4bit` | 227-237 | 388 | 599 | 808 | 1,198 | 1,668 | 1,986 |
+
+The 16-64 columns are at a 32k context limit with MTP-2 still on
+([report](results/field-report-rtx6000ada-fast-4bit/report.md)); speculation off at high concurrency has
+not been measured yet.
 
 Quality of the three weight sets, same battery ([bench/quality.py](bench/quality.py),
 [bench/longctx.py](bench/longctx.py)):
@@ -86,7 +90,8 @@ Everything that failed, lost or made no difference is in
   head path currently asserts on sm_89 ([log](results/p01-FAILED-int4-head/server.log)).
 - A draft vocabulary for the MTP drafter: it scores a counted slice of the head instead of all 248,320
   rows ([patches/mtp-draft-vocab.patch](patches/mtp-draft-vocab.patch), `prepare/build_draft_vocab.py`).
-- DFlash2 drafting, context lookup, MTP depth and kernel choices for sm_89.
+- DFlash2 drafting ([patches/qwen4-dflash2-taps.patch](patches/qwen4-dflash2-taps.patch), written and reviewed,
+  not yet run on the GPU; the taps follow tonyd2wild's diff, see NOTICE), context lookup, kernel choices for sm_89.
 
 The draft vocabulary measured +2% with a borrowed id list, inside the noise; it is being re-counted on
 Qwen4's own outputs before it gets a row.

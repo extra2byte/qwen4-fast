@@ -1,0 +1,42 @@
+# [q4fast] lm-head-int4-sm89: Marlin takes the online lm_head's plain scale parameter
+#
+# Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
+#   patch -p1 --fuzz 0 -d <site-packages>
+# The files it changes are part of vLLM (Apache-2.0); this patch is offered under the same licence.
+diff --git a/vllm/model_executor/kernels/linear/mixed_precision/marlin.py b/vllm/model_executor/kernels/linear/mixed_precision/marlin.py
+index c043c16..c3fbbb4 100644
+--- a/vllm/model_executor/kernels/linear/mixed_precision/marlin.py
++++ b/vllm/model_executor/kernels/linear/mixed_precision/marlin.py
+@@ -19,7 +19,7 @@ from vllm.model_executor.layers.quantization.utils.marlin_utils import (
+     query_marlin_supported_quant_types,
+     unpack_cols,
+ )
+-from vllm.model_executor.parameter import BasevLLMParameter, permute_param_layout_
++from vllm.model_executor.parameter import permute_param_layout_
+ from vllm.model_executor.utils import replace_parameter
+ from vllm.platforms import current_platform
+ 
+@@ -89,8 +89,13 @@ class MarlinLinearKernel(MPLinearKernel):
+         if self.w_zp_name is None:
+             self.w_zp_name = "w_zp"
+ 
++        # A weight or scale may be a plain Parameter tagged with input_dim,
++        # output_dim and packed_dim (online quantization registers its derived
++        # tensors that way) instead of a BasevLLMParameter:
++        # permute_param_layout_ reads the dims as attributes and asserts if
++        # they are missing.
+         def transform_w_q(x):
+-            assert isinstance(x, BasevLLMParameter)
++            assert isinstance(x, torch.nn.Parameter)
+             permute_param_layout_(x, input_dim=0, output_dim=1, packed_dim=0)
+             x.data = ops.gptq_marlin_repack(
+                 marlin_pad_qweight(
+@@ -103,7 +108,7 @@ class MarlinLinearKernel(MPLinearKernel):
+             return x
+ 
+         def transform_w_s(x):
+-            assert isinstance(x, BasevLLMParameter)
++            assert isinstance(x, torch.nn.Parameter)
+             permute_param_layout_(x, input_dim=0, output_dim=1)
+             x.data = marlin_permute_scales(
+                 marlin_pad_scales(

@@ -7,3 +7,6 @@ the cohort protocol follows its bench/run_benchmarks.sh. This project is not aff
 
 patches/ modifies vLLM (https://github.com/vllm-project/vllm, Apache-2.0); each patch is offered under
 the same licence.
+
+patches/qwen4-dflash2-taps.patch follows the Qwen4 DFlash2 taps diff published by tonyd2wild
+(https://github.com/tonyd2wild/Qwen4-35B-A3B-RTX3090, Apache-2.0).

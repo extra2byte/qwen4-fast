@@ -1,0 +1,189 @@
+# [q4fast] qwen4-dflash2-taps: the Qwen4 target hands DFlash drafters the attention input of their target layers
+# Why: RadixArk/Qwen4-35B-A3B-Dflash2 (5 causal sliding-window layers, block 8,
+# target_layer_ids [19,23,27,31,35]) cannot be served. models/config.py rejects
+# every method but mtp/ngram/ngram_gpu for Qwen4Exp, and Qwen4ExpModel returns
+# no aux hidden states (Qwen4ExpForConditionalGeneration already inherits
+# SupportsEagle3 from Qwen3-VL, but its decoder is not an EagleModelMixin, so
+# setting the aux layers asserts).
+# What:
+# - Qwen4ExpModel is an EagleModelMixin. With aux layers set, forward returns
+#   (hidden_states, aux_hidden_states); without, the plain tensor as before, so
+#   MTP/ngram/no-speculation runs are unchanged.
+# - Qwen4ExpDecoderLayer.forward takes aux_hidden_states and appends a copy of
+#   its attention input: the [T, H] gated mix of the normalized HC streams
+#   (attn_hyper_connection.mix / combine_and_mix output, after PLE and after the
+#   HC-SP gather). Not the [T, hc_count*H] stream state, not a layer output.
+# - Qwen4ExpForCausalLM advertises SupportsEagle3 (the multimodal class did).
+# - "dflash" joins the Qwen4Exp speculative-method whitelist.
+# - nvidia/ only. The ROCm model is untouched: there dflash now passes the
+#   whitelist and stops at set_aux_hidden_state_layers ("Model instance must
+#   inherit from EagleModelMixin"). PP > 1 is refused by
+#   verify_supports_aux_hidden_states_over_pp.
+# Which tensor, and why this one: vLLM turns a drafter's target layer id L into
+# aux layer L + 1 (get_eagle3_aux_layers_from_config), here (20,24,28,32,36).
+# The SGLang tree that exported the drafter (config "specforge_artifact":
+# "sglang") does the same +1 (Qwen3VLForConditionalGeneration.
+# set_dflash_layers_to_capture), marks layers[L+1], and captures in
+# Qwen4ExpLayerExtensionMixin._prepare_attn_stage right after
+# attn_boundary.prepare, i.e. the value attn_hyper_connection.mix returns as the
+# mixed single stream (sigmoid-gated mean of the per-stream-normalized state),
+# cloned. That is `block_input` of layer L + 1 here, taken at the same place.
+# The checkpoint agrees on the width: fc.weight is [2048, 10240] = 5 taps x H.
+# No env knob: the mean of the raw streams, the other variant in the community
+# diff, is not what SGLang captures.
+# Credit: tap placement and the whitelist line follow the community diff
+# patches/qwen4_dflash2_taps.diff by tonyd2wild (Apache-2.0, for this image).
+# Differences: no QWEN4_DFLASH_TAP knob / streams_mean variant, the return type
+# depends on the configured aux layers rather than on whether a tap fired.
+# Checked (CPU only, image vllm/vllm-openai:qwen4 with this tree mounted):
+# - imports; Qwen4ExpModel is an EagleModelMixin; supports_eagle3 is true for
+#   Qwen4ExpForCausalLM and Qwen4ExpForConditionalGeneration; get_eagle_decoder
+#   reaches the decoder through both.
+# - real Qwen4ExpDecoderLayer.forward on a stub layer: the tap equals the mix
+#   output and is a copy (attention overwriting its input does not change it).
+# - real Qwen4ExpModel.forward over 40 stub layers: tensor without aux layers;
+#   with the drafter's config, taps at layers [20,24,28,32,36] in order.
+# - real target + drafter configs through ModelConfig/SpeculativeConfig/
+#   VllmConfig(device=cpu): DFlash2SpeculatorConfig, 8 query tokens for 7 draft
+#   tokens, all layers causal with window 2048, aux layers (20,24,28,32,36);
+#   the Qwen4Exp config check accepts dflash here and rejects it on q4fast.
+# - DFlash2Qwen3ForCausalLM built on CPU (attention op stubbed): all 81
+#   checkpoint tensors map onto its 66 parameters with matching shapes; only
+#   lm_head, embed_tokens (shared from the target) and the unused
+#   mask_embedding are absent from the checkpoint.
+# Not run: any GPU forward, weight load, acceptance or throughput measurement.
+#
+# Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
+#   patch -p1 --fuzz 0 -d <site-packages>
+# The files it changes are part of vLLM (Apache-2.0); this patch is offered under the same licence.
+diff --git a/vllm/model_executor/models/config.py b/vllm/model_executor/models/config.py
+index ebcbbdf..8ca717f 100644
+--- a/vllm/model_executor/models/config.py
++++ b/vllm/model_executor/models/config.py
+@@ -1633,10 +1633,14 @@ class Qwen4ExpForConditionalGenerationConfig(Qwen3_5ForConditionalGenerationConf
+             "mtp",
+             "ngram",
+             "ngram_gpu",
++            # DFlash/DFlash2 drafters read the aux hidden states that
++            # Qwen4ExpModel takes at the layers their config names (as in the
++            # community diff by tonyd2wild, Apache-2.0).
++            "dflash",
+         }:
+             raise NotImplementedError(
+                 "Qwen4Exp speculative decoding supports only its native MTP "
+-                "checkpoint and linear n-gram proposers"
++                "checkpoint, linear n-gram proposers and DFlash drafters"
+             )
+ 
+ 
+diff --git a/vllm/models/qwen4_exp/nvidia/model.py b/vllm/models/qwen4_exp/nvidia/model.py
+index df146e2..50469eb 100644
+--- a/vllm/models/qwen4_exp/nvidia/model.py
++++ b/vllm/models/qwen4_exp/nvidia/model.py
+@@ -33,11 +33,13 @@ from vllm.model_executor.layers.vocab_parallel_embedding import (
+     VocabParallelEmbedding,
+ )
+ from vllm.model_executor.models.interfaces import (
++    EagleModelMixin,
+     HasInnerState,
+     IsHybrid,
+     MambaStateShapes,
+     MixtureOfExperts,
+     MultiModalEmbeddings,
++    SupportsEagle3,
+     SupportsHCSP,
+     SupportsLoRA,
+     SupportsMRoPE,
+@@ -374,7 +376,10 @@ class Qwen4ExpDecoderLayer(nn.Module):
+         input_ids: torch.Tensor | None,
+         query_start_loc: torch.Tensor | None,
+         ngram_context: torch.Tensor | None,
++        aux_hidden_states: list[torch.Tensor] | None = None,
+     ) -> tuple[torch.Tensor, BlockOutput, torch.Tensor]:
++        """With `aux_hidden_states`, this layer's aux hidden state is appended
++        to it: the single-stream input of the layer's attention."""
+         if prev_block_output is None:
+             assert prev_injection is None
+         attn_hc = self.attn_hyper_connection
+@@ -407,6 +412,17 @@ class Qwen4ExpDecoderLayer(nn.Module):
+         if self.use_hc_sequence_parallel:
+             # Positions retain the full token axis for both text and MRoPE inputs.
+             block_input = sp_all_gather(block_input)[: positions.shape[-1]]
++        if aux_hidden_states is not None:
++            # The aux hidden state of this layer is the attention input: the
++            # [T, H] gated mix of the normalized HC streams (after PLE on a PLE
++            # layer), not the [T, hc_count*H] stream state and not a layer
++            # output. It is the tensor SGLang hands the DFlash drafters of this
++            # model (the capture after the attention read in its
++            # Qwen4ExpLayerExtensionMixin._prepare_attn_stage), so a drafter
++            # exported from SGLang reads here what it was trained on. Copied,
++            # as there: the caller keeps it after later layers have run. Tap
++            # placement as in the community diff by tonyd2wild (Apache-2.0).
++            aux_hidden_states.append(block_input.clone())
+         if self.layer_type == "linear_attention":
+             attn_out = self.linear_attn(hidden_states=block_input)
+         elif self.layer_type in _QSA_LAYER_TYPES:
+@@ -490,7 +506,13 @@ class Qwen4ExpMixtureOfExperts(MixtureOfExperts):
+             moe.experts.update_expert_map()
+ 
+ 
+-class Qwen4ExpModel(nn.Module):
++class Qwen4ExpModel(nn.Module, EagleModelMixin):
++    # EagleModelMixin: `aux_hidden_state_layers` holds the layers whose
++    # attention input the forward returns as aux hidden states. A drafter's
++    # target layer id L arrives here as L + 1 (get_eagle3_aux_layers_from_config),
++    # i.e. the first read of the stream state after layer L. An id of
++    # num_hidden_layers (no such layer) is not taken, and the drafter then
++    # fails on the number of aux features. Not relayed over PP stages.
+     hf_to_vllm_mapper = Qwen3_5Model.hf_to_vllm_mapper | _EXTRA_WEIGHTS_MAPPER
+ 
+     def __init__(self, *, vllm_config: VllmConfig, prefix: str = "") -> None:
+@@ -632,7 +654,10 @@ class Qwen4ExpModel(nn.Module):
+         query_start_loc: torch.Tensor | None = None,
+         ngram_context: torch.Tensor | None = None,
+         deepstack_input_embeds: IntermediateTensors | None = None,
+-    ) -> torch.Tensor | IntermediateTensors:
++    ) -> torch.Tensor | tuple[torch.Tensor, list[torch.Tensor]] | IntermediateTensors:
++        """Returns the sampled hidden states, and with aux hidden state layers
++        set (last PP rank) the tuple of them and the list of aux hidden states,
++        one [T, H] tensor per aux layer in layer order."""
+         if get_pp_group().is_first_rank:
+             if inputs_embeds is not None:
+                 hidden_states = inputs_embeds
+@@ -663,6 +688,7 @@ class Qwen4ExpModel(nn.Module):
+         block_output = None
+         injection = None
+         last_layer = None
++        aux_hidden_states: list[torch.Tensor] = []
+         if self.start_layer < self.end_layer:
+             self._start_layer_ple_prefetch(
+                 self.layers[self.start_layer],
+@@ -689,6 +715,11 @@ class Qwen4ExpModel(nn.Module):
+                 input_ids=input_ids,
+                 query_start_loc=query_start_loc,
+                 ngram_context=ngram_context,
++                aux_hidden_states=(
++                    aux_hidden_states
++                    if layer_idx in self.aux_hidden_state_layers
++                    else None
++                ),
+             )
+             if deepstack_input_embeds is not None and layer_idx < len(
+                 deepstack_input_embeds
+@@ -756,6 +787,8 @@ class Qwen4ExpModel(nn.Module):
+             # this tensor is needed by the final mixer regardless).
+             num_tokens = multi_hidden.shape[0]
+             self._mtp_hidden_buffer[:num_tokens].copy_(multi_hidden)
++        if self.aux_hidden_state_layers:
++            return sample_hidden_states, aux_hidden_states
+         return sample_hidden_states
+ 
+     def load_weights(self, weights: Iterable[tuple[str, torch.Tensor]]) -> set[str]:
+@@ -812,6 +845,7 @@ class Qwen4ExpForCausalLM(
+     Qwen4ExpMixtureOfExperts,
+     IsHybrid,
+     SupportsReplaySSM,
++    SupportsEagle3,
+ ):
+     # The QSA indexer is not listed: quant configs read this mapping before the
+     # model is built, and `Qwen4ExpQSAAttention` fuses `indexer.index_qk_proj`
