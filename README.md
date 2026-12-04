@@ -20,7 +20,7 @@ tokens, thinking on, second pass after a restart ([bench/q4bench.py](bench/q4ben
 | MTP-2 | 156 tok/s | 162 tok/s | 2.12 / 2.20 | same weights | same weights |
 | MTP-2 + 4-bit draft head (two flags, no patch) | 175 tok/s | 183 tok/s | 2.09 / 2.19 | same weights | same weights |
 | + 4-bit dense trunk at load time (one flag) | 207 tok/s | 223 tok/s | 2.03 / 2.20 | 98.0% | 7.273 |
-| + 4-bit routed experts at load time (`recipes/fast-4bit.env`) | **238 tok/s** | **257 tok/s** | 2.0 / 2.2 | 98.5% | 7.345 |
+| + 4-bit routed experts at load time (`recipes/fast-4bit.env`) | **229-241 tok/s** | **246-257 tok/s** | 2.0-2.1 / 2.1-2.2 | 98.5% | 7.345 |
 
 All rows: 32k context, single stream. The rows below the stock recipe are screening runs (one kept pass
 after one discarded pass); run-to-run spread is about 2%, so differences under 5% are not established.
@@ -45,6 +45,14 @@ The last row adds `"re:.*\\.mlp\\.experts.*": {"weight": "mxfp4", "activation": 
 experts are requantized to MXFP4 weights at load time and run through Marlin. Weights drop to 22.6 GiB and
 the KV pool grows to 811k tokens. No patch and no new checkpoint: the stock image and the official FP8
 download.
+
+Concurrency, same recipe at a 131k context (end-to-end output rate; the stock recipe stops at 270 tok/s
+because requests queue for memory):
+
+| streams | 1 | 2 | 4 | 8 |
+|---|---|---|---|---|
+| stock recipe | 137 | 218 | 267 | 270 |
+| `fast-4bit` | 237 | 388 | 599 | 808 |
 
 Quality of the three weight sets, same battery ([bench/quality.py](bench/quality.py),
 [bench/longctx.py](bench/longctx.py)):

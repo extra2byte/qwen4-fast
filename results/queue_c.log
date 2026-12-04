@@ -1,0 +1,5 @@
+== p06-fast4bit-full 12:33:49
+   exit 0 ROW C1 T=0 thinking=default max_tokens=1024 | e2e=246.5 tok/s | decode(C/meanTPOT)=249.9 | per-stream 218.3-28 ROW C2 T=default thinking=default max_tokens=1024 | e2e=387.9 tok/s | decode(C/meanTPOT)=402.4 | per-stream 17 ROW C4 T=default thinking=default max_tokens=1024 | e2e=598.8 tok/s | decode(C/meanTPOT)=655.8 | per-stream 14 ROW C8 T=default thinking=default max_tokens=1024 | e2e=808.1 tok/s | decode(C/meanTPOT)=974.8 | per-stream 10 ROW C16 T=default thinking=default max_tokens=1024 | e2e=809.3 tok/s | decode(C/meanTPOT)=1934.3 | per-stream  ROW C32 T=default thinking=default max_tokens=1024 | e2e=827.1 tok/s | decode(C/meanTPOT)=3945.0 | per-stream  ROW C64 T=default thinking=default max_tokens=1024 | e2e=820.3 tok/s | decode(C/meanTPOT)=7722.6 | per-stream  ROW C1 T=default thinking=default max_tokens=1024 | e2e=225.5 tok/s | decode(C/meanTPOT)=228.8 | per-stream 19 ROW C1 T=0 thinking=default max_tokens=1024 | e2e=242.9 tok/s | decode(C/meanTPOT)=246.1 | per-stream 214.1-28 
+== p07-fast4bit-24gb-budget 12:41:27
+   exit 1 
+queue C done 12:43:43

@@ -65,7 +65,8 @@ else
     "${B[@]}" -c 1 --temperature 0 --out "$OUT" --save-text --label "$LABEL"
     for c in $CONCS; do
       [ "$c" = 1 ] && continue
-      "${B[@]}" -c "$c" --out "$OUT" --label "$LABEL"
+      # 8 prompts: repeat the set so that c streams really run at once.
+      "${B[@]}" -c "$c" --repeat $(( (c + 7) / 8 )) --out "$OUT" --label "$LABEL"
     done
     echo "# pass 3 (repeat of C1, to show the spread)"
     "${B[@]}" -c 1 --label "$LABEL pass3"

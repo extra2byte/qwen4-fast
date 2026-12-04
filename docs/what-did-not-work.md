@@ -12,6 +12,20 @@ otherwise; screening rows have a run-to-run spread of about 2%.
 | Target `lm_head` to int4 at load time (`int4_per_group_32_asym`, needs `qwen4-lm-head-quant.patch`) | `AssertionError` in `kernels/linear/mixed_precision/marlin.py`, `transform_w_s`: the online head hands Marlin a plain tensor where it expects a vLLM parameter. An upstream bug on this path, not yet patched here. | [log](../results/p01-FAILED-int4-head/server.log) |
 | Target `lm_head` to NVFP4 weights at load time | Refused by design: "Nvfp4WeightOnlyOnlineLinearMethod does not support the lm_head". Only the drafter's copy of the head can take this format (`draft_lm_head_quantization`). | [error](../results/p02-FAILED-nvfp4-head/error.txt) |
 
+## A 24 GB budget (emulated on the 48 GB card with `--gpu-memory-utilization`)
+
+`recipes/fast-4bit.env` holds 22.6 GiB of weights, but CUDA graphs, activations and warm-up come on top.
+This only tests memory, on the same sm_89 code paths as an RTX 4090; it says nothing about speed there.
+
+| budget | settings | result | evidence |
+|---|---|---|---|
+| 23.0 GiB | 32k context, default slots, vision tower loaded | "No available memory for the cache blocks" | [error](../results/p07-FAILED-24gb-budget/error.txt) |
+| 23.0 GiB | 16k context, 4 slots, text only | 0.20 GiB left for the KV cache, 0.53 GiB needed | [error](../results/p08-FAILED-24gb/error.txt) |
+| 23.7 GiB | 8k context, 4 slots, text only | 0.41 GiB left, 0.47 GiB needed: 60 MiB short | [error](../results/p09-FAILED-24gb/error.txt) |
+
+So this recipe does not fit a 24 GB card as it is. It needs about 0.5-1 GiB more: a quantized target
+`lm_head` (-0.7 GiB, blocked by the int4 head bug above) or `embed_tokens` kept in host memory (-0.95 GiB).
+
 ## Ran, and lost or did nothing
 
 | what | result | reading |
@@ -27,6 +41,9 @@ otherwise; screening rows have a run-to-run spread of about 2%.
 | Timing one matrix in a loop (`experimental/gemm_microbench.py`) | A 17-34 MB matrix stays in the GPU's L2 cache, so BF16 looked as fast as 4-bit (10-14 µs each). A decode step reads about 400 different matrices once each. The cold-cache version in a CUDA graph is the one to trust. |
 | "decode = C x 1000 / mean TPOT" at 4 and 8 streams on the stock recipe | It reads 416 and 858 tok/s while the server delivers 267 and 270: the KV pool holds two 32k requests, the rest wait in the queue (first token after 2.7 s and 9.3 s). Quote the end-to-end rate when requests queue. |
 | First estimate of the stock recipe (150-200 tok/s) and of the patched stack (300-350) | Measured 139-153. A trunk pass costs 8.7 ms, of which about 2.1 ms is not memory traffic, and each MTP draft costs about 1.4 ms even with a 4-bit head. |
+
+| Concurrency rows above 8 streams in the first ladder | The prompt file has 8 prompts, so "C16", "C32" and "C64" ran 8 streams each (809-827 tok/s, the C8 number). `run_experiment.sh` now repeats the prompt set. |
+| Screening rows quoted as the result | The 4-bit recipe read 238 / 257 tok/s in a one-pass screening run and 229-241 / 246-250 over the three passes of the full protocol. Quote the range. |
 
 ## Tooling
 
