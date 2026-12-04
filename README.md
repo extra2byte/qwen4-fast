@@ -1,5 +1,10 @@
 # qwen4-fast: Qwen4-35B-A3B on one 48 GB GPU, about twice the stock vLLM speed
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-dark.svg">
+  <img alt="Decode tok/s on one RTX 6000 Ada: qwen4-fast 313 vs stock vLLM 140 for one user, 815 vs 270 at 8 users; against tqLLM 2.0.0 with thinking off, 385 vs 272 greedy, 357 vs 155 sampling, 707 vs 160 at 8 users" src="docs/assets/speed-light.svg" width="100%">
+</picture>
+
 Qwen4-35B-A3B served with vLLM on one RTX 6000 Ada (48 GB): **139-142 tok/s with the stock recipe,
 312-314 tok/s for one user, 2,264 tok/s summed over 64 concurrent users.** The main model comes from the
 official FP8 checkpoint and is requantized to 4-bit when the server loads it. The cost is about 3% higher
