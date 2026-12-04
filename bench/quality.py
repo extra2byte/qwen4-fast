@@ -9,6 +9,9 @@
 2. GSM8K exact match on the first N test questions, greedy, thinking off, 768 tokens. Same question
    wording and answer extraction as HyperQwen's bench/quality_battery.py, so the rows compare.
 
+The GSM8K prompt, answer extraction and the perplexity request are adapted from HyperQwen's
+bench/quality_battery.py (https://github.com/syv-ai/HyperQwen, Apache-2.0).
+
 Data: bench/fetch_quality_data.py writes it to $QUALITY_DATA (default bench/quality-data). Stdlib only.
 """
 import argparse

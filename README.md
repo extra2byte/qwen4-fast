@@ -2,7 +2,8 @@
 
 Qwen4-35B-A3B served fast on one RTX 6000 Ada (48 GB, sm_89) with vLLM: a patch series, model
 preparation and benchmarks you can rerun. It ports the approach of
-[HyperQwen](https://github.com/syv-ai/HyperQwen) to Qwen4.
+[HyperQwen](https://github.com/syv-ai/HyperQwen) to Qwen4. It is an independent project, not affiliated
+with syv-ai.
 
 **Work in progress, started 2026-12-04.** Every number here was measured on this one card and its raw
 rows are in [results/](results/). Nothing is claimed that is not in that folder.
