@@ -1,12 +1,50 @@
-# qwen4-fast
+# qwen4-fast: Qwen4-35B-A3B at twice the stock vLLM speed on one GPU
 
-Qwen4-35B-A3B served fast on one RTX 6000 Ada (48 GB, sm_89) with vLLM: a patch series, model
-preparation and benchmarks you can rerun. It ports the approach of
-[HyperQwen](https://github.com/syv-ai/HyperQwen) to Qwen4. It is an independent project, not affiliated
-with syv-ai.
+**Qwen4-35B-A3B served with vLLM on a single RTX 6000 Ada (48 GB, sm_89): 139 → 290 tok/s for one user,
+270 → 2,421 tok/s for 64 concurrent users, from the official checkpoint.** No new model download: the
+weights are requantized to 4-bit when the server loads them. A patch series for vLLM, launch recipes, and
+benchmarks you can rerun on your own card.
 
-**Work in progress, started 2026-12-04.** Every number here was measured on this one card and its raw
-rows are in [results/](results/). Nothing is claimed that is not in that folder.
+| one RTX 6000 Ada, 300 W | stock vLLM recipe | this repo | |
+|---|---|---|---|
+| single stream, default sampling | 139 tok/s | **290 tok/s** | 2.1x |
+| single stream, greedy | 153 tok/s | **318-326 tok/s** | 2.1x |
+| fastest prompt (maths, greedy) | ~180 tok/s | 470 tok/s | |
+| 8 concurrent streams | 270 tok/s (queues for memory) | 903 tok/s | 3.3x |
+| 64 concurrent streams | does not fit | 2,421 tok/s | |
+| weights on the GPU | 38.3 GiB | 20.8-22.6 GiB | |
+| KV cache left on a 48 GB card | 64k tokens | 811k-860k tokens | |
+| perplexity (lower is better) | 7.195 | 7.403-7.454 | +2.9-3.6% |
+
+What it costs: perplexity rises by about 3% (4-bit weights), and nothing here is bit-exact. Every row is
+measured on this one card with the raw output in [results/](results/); what failed is in
+[docs/what-did-not-work.md](docs/what-did-not-work.md). Speed depends on the prompt: 225-260 tok/s on
+prose, 300-375 on code and structured output, 430-470 on maths.
+
+**How:** (1) 4-bit weights at load time for the parts the official FP8 checkpoint leaves in 16-bit: the
+dense trunk, the routed experts and the output head, run through Marlin kernels; (2) speculative decoding
+tuned for this card: the DFlash2 drafter for one user, one or two MTP drafts for many; (3) a calibrated
+(GPTQ) output head; (4) fused hyper-connection kernels for sm_89. The approach is
+[HyperQwen](https://github.com/syv-ai/HyperQwen)'s, ported to Qwen4; this is an independent project, not
+affiliated with syv-ai.
+
+**Status:** work in progress, started 2026-12-04, the day after the model was released. Only this card
+has been measured. Have an RTX 4090, 3090, 5090 or L40S? [A 30-minute run](docs/field-tests.md) of
+`bench/field_report.sh` on your card is the most useful contribution right now.
+
+## Quick start
+
+```bash
+git clone https://github.com/extra2byte/qwen4-fast && cd qwen4-fast
+python3 prepare/hf_fetch.py Qwen/Qwen4-35B-A3B-FP8 models/Qwen4-35B-A3B-FP8 --verify   # 60 GB
+# no patch needed: stock vllm/vllm-openai:qwen4 image, 4-bit at load time, MTP-2 (229-241 tok/s)
+scripts/serve_recipe.sh recipes/fast-4bit.env
+curl http://127.0.0.1:18040/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Hello"}]}'
+```
+
+The faster rows need the patched image (`docker build -t qwen4-fast:dev .`), see
+[The patched image](#the-patched-image). The server is OpenAI-compatible and binds to localhost.
 
 ## Measured so far
 
