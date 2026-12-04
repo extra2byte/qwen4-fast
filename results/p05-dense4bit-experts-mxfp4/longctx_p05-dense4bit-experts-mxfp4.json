@@ -1,0 +1,138 @@
+{
+ "tag": "p05-dense4bit-experts-mxfp4",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "chars": 80000,
+ "needle": {
+  "correct": 15,
+  "n": 15,
+  "prompt_tokens": 19806,
+  "rows": [
+   {
+    "depth": 0.1,
+    "seed": 0,
+    "ok": true,
+    "key": "1533-OMEGA-8906",
+    "answer": "1533-OMEGA-8906",
+    "prompt_tokens": 19368
+   },
+   {
+    "depth": 0.1,
+    "seed": 1,
+    "ok": true,
+    "key": "5046-SIGMA-2362",
+    "answer": "5046-SIGMA-2362",
+    "prompt_tokens": 18417
+   },
+   {
+    "depth": 0.1,
+    "seed": 2,
+    "ok": true,
+    "key": "3279-OMEGA-8439",
+    "answer": "3279-OMEGA-8439",
+    "prompt_tokens": 18594
+   },
+   {
+    "depth": 0.3,
+    "seed": 0,
+    "ok": true,
+    "key": "9832-KAPPA-1492",
+    "answer": "9832-KAPPA-1492",
+    "prompt_tokens": 18911
+   },
+   {
+    "depth": 0.3,
+    "seed": 1,
+    "ok": true,
+    "key": "1908-OMEGA-3571",
+    "answer": "1908-OMEGA-3571",
+    "prompt_tokens": 17889
+   },
+   {
+    "depth": 0.3,
+    "seed": 2,
+    "ok": true,
+    "key": "5681-OMEGA-7095",
+    "answer": "5681-OMEGA-7095",
+    "prompt_tokens": 19640
+   },
+   {
+    "depth": 0.5,
+    "seed": 0,
+    "ok": true,
+    "key": "9151-KAPPA-6965",
+    "answer": "9151-KAPPA-6965",
+    "prompt_tokens": 18489
+   },
+   {
+    "depth": 0.5,
+    "seed": 1,
+    "ok": true,
+    "key": "6275-SIGMA-7860",
+    "answer": "6275-SIGMA-7860",
+    "prompt_tokens": 18573
+   },
+   {
+    "depth": 0.5,
+    "seed": 2,
+    "ok": true,
+    "key": "6479-DELTA-7200",
+    "answer": "6479-DELTA-7200",
+    "prompt_tokens": 18582
+   },
+   {
+    "depth": 0.7,
+    "seed": 0,
+    "ok": true,
+    "key": "2940-KAPPA-8527",
+    "answer": "2940-KAPPA-8527",
+    "prompt_tokens": 18588
+   },
+   {
+    "depth": 0.7,
+    "seed": 1,
+    "ok": true,
+    "key": "6693-ALPHA-8858",
+    "answer": "6693-ALPHA-8858",
+    "prompt_tokens": 19772
+   },
+   {
+    "depth": 0.7,
+    "seed": 2,
+    "ok": true,
+    "key": "7399-ALPHA-2232",
+    "answer": "7399-ALPHA-2232",
+    "prompt_tokens": 19806
+   },
+   {
+    "depth": 0.9,
+    "seed": 0,
+    "ok": true,
+    "key": "4336-ALPHA-8881",
+    "answer": "4336-ALPHA-8881",
+    "prompt_tokens": 17876
+   },
+   {
+    "depth": 0.9,
+    "seed": 1,
+    "ok": true,
+    "key": "8420-DELTA-7430",
+    "answer": "8420-DELTA-7430",
+    "prompt_tokens": 18239
+   },
+   {
+    "depth": 0.9,
+    "seed": 2,
+    "ok": true,
+    "key": "5088-SIGMA-6921",
+    "answer": "5088-SIGMA-6921",
+    "prompt_tokens": 18955
+   }
+  ]
+ },
+ "long_ppl": {
+  "ppl": 5.04892286622528,
+  "tokens": 22462,
+  "skipped_per_window": 2048
+ },
+ "seconds": 32.23683268111199
+}

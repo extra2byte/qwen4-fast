@@ -1,0 +1,9 @@
+# p03b-dense4bit-longctx  2026-12-04T12:24:48Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 12:24:48 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 p03b-dense4bit-longctx pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=222.6 tok/s | decode(C/meanTPOT)=225.6 | per-stream 196.0-255.2 | tok/step=2.21 | meanTTFT=43 ms | tokens=7890 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 12:25:23 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 p03b-dense4bit-longctx
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=205.0 tok/s | decode(C/meanTPOT)=208.2 | per-stream 182.3-240.5 | tok/step=2.05 | meanTTFT=43 ms | tokens=7653 finish=length,stop count=usage
+# 2026-12-04 12:26:01 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 p03b-dense4bit-longctx
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=220.4 tok/s | decode(C/meanTPOT)=223.2 | per-stream 193.8-252.8 | tok/step=2.21 | meanTTFT=39 ms | tokens=7890 finish=length,stop count=usage

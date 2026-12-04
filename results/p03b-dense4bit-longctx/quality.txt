@@ -1,0 +1,3 @@
+PPL en=11.243 code=4.746 all=7.2663 (22628 tokens)
+GSM8K 98.0% of 200 (mean 177 tokens)
+wrote results/p03b-dense4bit-longctx/quality_p03b-dense4bit-longctx.json in 45s

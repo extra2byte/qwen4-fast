@@ -1,0 +1,3 @@
+PPL en=11.452 code=4.762 all=7.3449 (22628 tokens)
+GSM8K 98.5% of 200 (mean 180 tokens)
+wrote results/p05-dense4bit-experts-mxfp4/quality_p05-dense4bit-experts-mxfp4.json in 27s

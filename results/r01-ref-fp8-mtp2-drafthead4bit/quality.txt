@@ -1,0 +1,3 @@
+PPL en=11.109 code=4.718 all=7.2015 (22628 tokens)
+GSM8K 97.0% of 200 (mean 182 tokens)
+wrote results/r01-ref-fp8-mtp2-drafthead4bit/quality_r01-ref-fp8-mtp2-drafthead4bit.json in 87s

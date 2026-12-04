@@ -19,13 +19,13 @@ tokens, thinking on, second pass after a restart ([bench/q4bench.py](bench/q4ben
 | stock: official FP8 checkpoint, MTP-3 | 139 tok/s | 153 tok/s | 2.13 / 2.34 | 98.5% | 7.195 |
 | MTP-2 | 156 tok/s | 162 tok/s | 2.12 / 2.20 | same weights | same weights |
 | MTP-2 + 4-bit draft head (two flags, no patch) | 175 tok/s | 183 tok/s | 2.09 / 2.19 | same weights | same weights |
-| + 4-bit dense trunk at load time (one flag) | **207 tok/s** | **223 tok/s** | 2.03 / 2.20 | 98.0% | 7.273 |
+| + 4-bit dense trunk at load time (one flag) | 207 tok/s | 223 tok/s | 2.03 / 2.20 | 98.0% | 7.273 |
+| + 4-bit routed experts at load time (`recipes/fast-4bit.env`) | **238 tok/s** | **257 tok/s** | 2.0 / 2.2 | 98.5% | 7.345 |
 
 All rows: 32k context, single stream. The rows below the stock recipe are screening runs (one kept pass
 after one discarded pass); run-to-run spread is about 2%, so differences under 5% are not established.
 The third MTP draft costs more than it returns on this card. The 4-bit trunk moves perplexity by +1.1%;
-GSM8K differs by one question in 200. Nothing longer than 2,048 tokens of context has been checked yet
-(`bench/longctx.py` is being run now), and speculative output is not token-identical to non-speculative
+GSM8K differs by one question in 200. Speculative output is not token-identical to non-speculative
 output, so nothing here is called lossless.
 
 The trunk row is this flag on the stock image, with the Gated DeltaNet and attention projections
@@ -40,6 +40,24 @@ quantized to NVFP4 weights at load time and run through Marlin:
 ```
 
 It also frees memory: weights 38.3 -> 35.7 GiB, KV pool 64k -> 137k tokens.
+
+The last row adds `"re:.*\\.mlp\\.experts.*": {"weight": "mxfp4", "activation": null}` to the targets: the FP8
+experts are requantized to MXFP4 weights at load time and run through Marlin. Weights drop to 22.6 GiB and
+the KV pool grows to 811k tokens. No patch and no new checkpoint: the stock image and the official FP8
+download.
+
+Quality of the three weight sets, same battery ([bench/quality.py](bench/quality.py),
+[bench/longctx.py](bench/longctx.py)):
+
+| weights | PPL (short windows) | PPL past token 2,048 | needle at ~19.8k tokens | GSM8K (200) |
+|---|---|---|---|---|
+| official FP8 | 7.195 - 7.202 | 4.916 | 15/15 | 97.0 - 98.5% |
+| + 4-bit dense trunk | 7.266 - 7.273 (+1.0%) | 4.990 (+1.5%) | 14/15 | 98.0% |
+| + 4-bit experts | 7.345 (+2.1%) | 5.049 (+2.7%) | 15/15 | 98.5% |
+
+GSM8K moved by 1.5 points between two runs of the same weights, so it only says "not broken". The one
+needle miss was a refusal, not a retrieval failure: the model quoted the planted line and declined to
+repeat it as a suspected prompt injection.
 
 Two things the stock recipe shows on this card:
 
@@ -58,7 +76,6 @@ Everything that failed, lost or made no difference is in
 
 - A quantized target `lm_head` ([patches/qwen4-lm-head-quant.patch](patches/qwen4-lm-head-quant.patch)); the int4
   head path currently asserts on sm_89 ([log](results/p01-FAILED-int4-head/server.log)).
-- 4-bit routed experts.
 - A draft vocabulary for the MTP drafter: it scores a counted slice of the head instead of all 248,320
   rows ([patches/mtp-draft-vocab.patch](patches/mtp-draft-vocab.patch), `prepare/build_draft_vocab.py`).
 - DFlash2 drafting, context lookup, MTP depth and kernel choices for sm_89.

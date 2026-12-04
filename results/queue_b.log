@@ -1,1 +1,7 @@
 == r01-ref-fp8-mtp2-drafthead4bit 12:14:43
+   exit 0 ROW C1 T=default thinking=default max_tokens=1024 | e2e=170.7 tok/s | decode(C/meanTPOT)=173.6 | per-stream 146.1-202.6  ROW C1 T=0 thinking=default max_tokens=1024 | e2e=181.8 tok/s | decode(C/meanTPOT)=183.8 | per-stream 165.6-199.7 | tok/ PPL en=11.109 code=4.718 all=7.2015 (22628 tokens) GSM8K 97.0% of 200 (mean 182 tokens) NEEDLE 15/15 at ~19806 prompt tokens LONG-PPL 4.9157 over 22462 tokens past position 2,048 
+== p03b-dense4bit-longctx 12:21:54
+   exit 0 ROW C1 T=default thinking=default max_tokens=1024 | e2e=205.0 tok/s | decode(C/meanTPOT)=208.2 | per-stream 182.3-240.5  ROW C1 T=0 thinking=default max_tokens=1024 | e2e=220.4 tok/s | decode(C/meanTPOT)=223.2 | per-stream 193.8-252.8 | tok/ PPL en=11.243 code=4.746 all=7.2663 (22628 tokens) GSM8K 98.0% of 200 (mean 177 tokens) NEEDLE 14/15 at ~19806 prompt tokens LONG-PPL 4.9901 over 22462 tokens past position 2,048 
+== p05-dense4bit-experts-mxfp4 12:27:57
+   exit 0 ROW C1 T=default thinking=default max_tokens=1024 | e2e=235.4 tok/s | decode(C/meanTPOT)=238.2 | per-stream 203.6-277.7  ROW C1 T=0 thinking=default max_tokens=1024 | e2e=253.7 tok/s | decode(C/meanTPOT)=257.1 | per-stream 214.0-290.3 | tok/ PPL en=11.452 code=4.762 all=7.3449 (22628 tokens) GSM8K 98.5% of 200 (mean 180 tokens) NEEDLE 15/15 at ~19806 prompt tokens LONG-PPL 5.0489 over 22462 tokens past position 2,048 
+queue B done 12:33:30

@@ -1,0 +1,2 @@
+NEEDLE 15/15 at ~19806 prompt tokens
+LONG-PPL 4.9157 over 22462 tokens past position 2,048
