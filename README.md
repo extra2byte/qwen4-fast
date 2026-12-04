@@ -351,6 +351,23 @@ the texts part into equivalent wording: "a `threading.RLock` (or Lock) guarding"
 `threading.RLock` guarding". A strict restart of one unchanged configuration on the stock image is not among
 the saved runs. Nothing here is called lossless.
 
+### Long context
+
+Needle retrieval on `recipes/multi-user.env` started with a 400k-token limit and 4 request slots
+(`bench/longctx.py --needle-only`, an editor's note with a catalogue number hidden at 10-90% of a wikitext
+haystack, 15 cases per size, greedy, thinking off; [results/k01-longctx-100k-250k](results/k01-longctx-100k-250k)):
+
+| haystack | found | read rate (prompt tokens / request time, cold) |
+|---|---|---|
+| about 20k tokens (quality battery) | 15/15 | not timed |
+| about 94k tokens | 15/15 | 9,973 tok/s, about 9 s per request |
+| about 231k tokens | 15/15 | 9,367 tok/s, about 25 s per request |
+
+So the 4-bit attention indexer still selects the right blocks at 231k tokens. With that limit the server
+reports a KV pool of 2.5M tokens. Nothing longer than 231k was tried, and the official weights were not run
+at these lengths (their KV pool on this card holds 64k tokens), so this shows the 4-bit model works there,
+not how it compares.
+
 ## Where a step goes
 
 One decode step without speculation, 4-bit model with the calibrated int4 head, fused kernels off,

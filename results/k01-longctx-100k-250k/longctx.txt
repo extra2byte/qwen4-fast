@@ -1,0 +1,2 @@
+NEEDLE 15/15 (refused 0) at ~94004 prompt tokens, read at 9973 tok/s
+NEEDLE 15/15 (refused 0) at ~230649 prompt tokens, read at 9367 tok/s

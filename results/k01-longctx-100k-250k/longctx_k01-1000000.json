@@ -1,0 +1,165 @@
+{
+ "tag": "k01-1000000",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "chars": 1000000,
+ "needle": {
+  "correct": 15,
+  "refused": 0,
+  "n": 15,
+  "read_tok_per_s": 9367,
+  "prompt_tokens": 230649,
+  "rows": [
+   {
+    "depth": 0.1,
+    "seed": 0,
+    "ok": true,
+    "key": "1533-OMEGA-8906",
+    "answer": "1533-OMEGA-8906",
+    "refused": false,
+    "prompt_tokens": 229766,
+    "seconds": 24.63
+   },
+   {
+    "depth": 0.1,
+    "seed": 1,
+    "ok": true,
+    "key": "5046-SIGMA-2362",
+    "answer": "5046-SIGMA-2362",
+    "refused": false,
+    "prompt_tokens": 228923,
+    "seconds": 24.44
+   },
+   {
+    "depth": 0.1,
+    "seed": 2,
+    "ok": true,
+    "key": "3279-OMEGA-8439",
+    "answer": "3279-OMEGA-8439",
+    "refused": false,
+    "prompt_tokens": 227999,
+    "seconds": 24.26
+   },
+   {
+    "depth": 0.3,
+    "seed": 0,
+    "ok": true,
+    "key": "9832-KAPPA-1492",
+    "answer": "9832-KAPPA-1492",
+    "refused": false,
+    "prompt_tokens": 230448,
+    "seconds": 24.48
+   },
+   {
+    "depth": 0.3,
+    "seed": 1,
+    "ok": true,
+    "key": "1908-OMEGA-3571",
+    "answer": "1908-OMEGA-3571",
+    "refused": false,
+    "prompt_tokens": 230591,
+    "seconds": 25.24
+   },
+   {
+    "depth": 0.3,
+    "seed": 2,
+    "ok": true,
+    "key": "5681-OMEGA-7095",
+    "answer": "5681-OMEGA-7095",
+    "refused": false,
+    "prompt_tokens": 229805,
+    "seconds": 24.46
+   },
+   {
+    "depth": 0.5,
+    "seed": 0,
+    "ok": true,
+    "key": "9151-KAPPA-6965",
+    "answer": "9151-KAPPA-6965",
+    "refused": false,
+    "prompt_tokens": 230649,
+    "seconds": 24.61
+   },
+   {
+    "depth": 0.5,
+    "seed": 1,
+    "ok": true,
+    "key": "6275-SIGMA-7860",
+    "answer": "6275-SIGMA-7860",
+    "refused": false,
+    "prompt_tokens": 229221,
+    "seconds": 24.39
+   },
+   {
+    "depth": 0.5,
+    "seed": 2,
+    "ok": true,
+    "key": "6479-DELTA-7200",
+    "answer": "6479-DELTA-7200",
+    "refused": false,
+    "prompt_tokens": 229742,
+    "seconds": 24.43
+   },
+   {
+    "depth": 0.7,
+    "seed": 0,
+    "ok": true,
+    "key": "2940-KAPPA-8527",
+    "answer": "2940-KAPPA-8527",
+    "refused": false,
+    "prompt_tokens": 229235,
+    "seconds": 24.58
+   },
+   {
+    "depth": 0.7,
+    "seed": 1,
+    "ok": true,
+    "key": "6693-ALPHA-8858",
+    "answer": "6693-ALPHA-8858",
+    "refused": false,
+    "prompt_tokens": 227103,
+    "seconds": 24.15
+   },
+   {
+    "depth": 0.7,
+    "seed": 2,
+    "ok": true,
+    "key": "7399-ALPHA-2232",
+    "answer": "7399-ALPHA-2232",
+    "refused": false,
+    "prompt_tokens": 227564,
+    "seconds": 24.21
+   },
+   {
+    "depth": 0.9,
+    "seed": 0,
+    "ok": true,
+    "key": "4336-ALPHA-8881",
+    "answer": "4336-ALPHA-8881",
+    "refused": false,
+    "prompt_tokens": 230614,
+    "seconds": 24.53
+   },
+   {
+    "depth": 0.9,
+    "seed": 1,
+    "ok": true,
+    "key": "8420-DELTA-7430",
+    "answer": "8420-DELTA-7430",
+    "refused": false,
+    "prompt_tokens": 228642,
+    "seconds": 24.34
+   },
+   {
+    "depth": 0.9,
+    "seed": 2,
+    "ok": true,
+    "key": "5088-SIGMA-6921",
+    "answer": "5088-SIGMA-6921",
+    "refused": false,
+    "prompt_tokens": 229419,
+    "seconds": 24.47
+   }
+  ]
+ },
+ "seconds": 367.2945948196575
+}
