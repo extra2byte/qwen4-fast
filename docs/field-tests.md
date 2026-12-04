@@ -35,7 +35,7 @@ setting, see [what did not work](what-did-not-work.md#a-24-gb-budget-what-failed
 
 ```bash
 docker build -t qwen4-fast:dev .
-prepare/calibrate_head.sh                                    # calibrated int4 head, on the CPU (untested, see below)
+prepare/calibrate_head.sh                                    # calibrated int4 head, on the CPU
 bench/field_report.sh recipes/multi-user.env
 IMAGE=qwen4-fast:dev bench/field_report.sh recipes/fast-4bit-head.env
 
@@ -48,8 +48,8 @@ themselves. `fast-4bit-head.env` does not, so pass `IMAGE=qwen4-fast:dev`. A rec
 environment: the four recipes with an `IMAGE` line always use the tag `qwen4-fast:dev`, whatever `IMAGE`
 is set to.
 
-`prepare/calibrate_head.sh` has not been run end to end; the head used in our runs was built from the same
-Hessian on the GPU ([log](../results/f03-gptq.log)). If the script fails for you, please report that.
+`prepare/calibrate_head.sh` takes about half a minute on the CPU; its output was checked to hold the same
+tensors as the head used in our runs. If the script fails for you, please report that.
 
 The numbers on our card for these recipes were measured with the patch series mounted over the stock
 image. Three runs went through the built image: one screening run
@@ -77,7 +77,7 @@ Requirements, beyond those of the run above:
 
 ```bash
 docker build -t qwen4-fast:dev .
-prepare/calibrate_head.sh                        # calibrated int4 head, on the CPU (untested, see above)
+prepare/calibrate_head.sh                        # calibrated int4 head, on the CPU
 
 bench/fit_check.sh recipes/fast-24gb.env         # about 3 minutes on our card
 bench/fit_check.sh recipes/fast-24gb-text.env

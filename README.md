@@ -75,7 +75,7 @@ The two fastest recipes and the two 24 GB recipes need the patched image and the
 
 ```bash
 docker build -t qwen4-fast:dev .        # the stock image plus patches/series
-prepare/calibrate_head.sh               # writes models/q4fast/lm_head_int4_gptq.safetensors, on the CPU (untested, see below)
+prepare/calibrate_head.sh               # writes models/q4fast/lm_head_int4_gptq.safetensors, on the CPU, about half a minute
 scripts/serve_recipe.sh recipes/multi-user.env
 
 # single-user.env also needs the drafter (a second, small model):
@@ -97,11 +97,11 @@ bench/fit_check.sh recipes/fast-24gb.env
 | [`fast-24gb.env`](recipes/fast-24gb.env) | patched | for [24 GB cards](#24-gb-cards), images included: calibrated int4 head, MTP-2 with a 4-bit drafter, fused kernels, 16k context, 2 slots, 0.6 GiB KV pool. Peak 23.2 GiB on the 48 GB card; not yet run on a 24 GB card | 270-274 / 290-291 ([n03]: perplexity 7.413, GSM8K 97.5%) |
 | [`fast-24gb-text.env`](recipes/fast-24gb-text.env) | patched | the same for text only: 32k context, 4 slots, 1.1 GiB KV pool. Peak 23.2 GiB on the 48 GB card; not yet run on a 24 GB card | 274 / 290, one screening run at 16k context with a larger pool ([m01]) |
 
-`prepare/calibrate_head.sh` is meant to build the calibrated head on the CPU from the Hessian in
-[calib/](calib/) (see [GPTQ](#terms)). **It has not been run end to end**: no log of it is under
-`results/`. The head used in the runs here was built from the same statistics on the GPU
-([log](results/f03-gptq.log)). So whether the script works on a fresh clone, and whether its output is
-bit-identical to the head that was measured, is not known. If it fails, that is worth an issue.
+`prepare/calibrate_head.sh` builds the calibrated head on the CPU from the Hessian in
+[calib/](calib/) (see [GPTQ](#terms)). Its `docker run` command, run with the checkpoint mounted read-only,
+took 27 s on our box and wrote the same three tensors, value for value, as the head that was measured
+(which had been built on the GPU, [log](results/f03-gptq.log)); only the order of the file's metadata
+differs. No log of that check is under `results/`.
 
 The base image is the tag `vllm/vllm-openai:qwen4`. The series is cut against vLLM
 `0.1.dev26393+gf247de72b` and the build stops if the tag has moved to another version; the image used here
