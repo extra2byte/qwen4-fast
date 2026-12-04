@@ -21,6 +21,7 @@ tokens, thinking on, second pass after a restart ([bench/q4bench.py](bench/q4ben
 | MTP-2 + 4-bit draft head (two flags, no patch) | 175 tok/s | 183 tok/s | 2.09 / 2.19 | same weights | same weights |
 | + 4-bit dense trunk at load time (one flag) | 207 tok/s | 223 tok/s | 2.03 / 2.20 | 98.0% | 7.273 |
 | + 4-bit routed experts at load time (`recipes/fast-4bit.env`) | **229-241 tok/s** | **246-257 tok/s** | 2.0-2.1 / 2.1-2.2 | 98.5% | 7.345 |
+| + int4 target `lm_head` (`recipes/fast-4bit-head.env`, needs two patches) | **262 tok/s** | **280 tok/s** | 2.05 / 2.20 | 97.5% | 7.463 |
 
 All rows: 32k context, single stream. The rows below the stock recipe are screening runs (one kept pass
 after one discarded pass); run-to-run spread is about 2%, so differences under 5% are not established.
@@ -66,6 +67,7 @@ Quality of the three weight sets, same battery ([bench/quality.py](bench/quality
 | official FP8 | 7.195 - 7.202 | 4.916 | 15/15 | 97.0 - 98.5% |
 | + 4-bit dense trunk | 7.266 - 7.273 (+1.0%) | 4.990 (+1.5%) | 14/15 | 98.0% |
 | + 4-bit experts | 7.345 (+2.1%) | 5.049 (+2.7%) | 15/15 | 98.5% |
+| + int4 `lm_head` | 7.463 (+3.7%) | 5.115 (+4.0%) | 15/15 | 97.5% |
 
 GSM8K moved by 1.5 points between two runs of the same weights, so it only says "not broken". The one
 needle miss was a refusal, not a retrieval failure: the model quoted the planted line and declined to
@@ -102,6 +104,13 @@ Qwen4's own outputs before it gets a row.
 python3 prepare/hf_fetch.py Qwen/Qwen4-35B-A3B-FP8 models/Qwen4-35B-A3B-FP8 --verify
 bench/field_report.sh recipes/stock.env          # or recipes/fast-flags.env
 ```
+
+## 24 GB
+
+`recipes/fast-24gb.env` (the int4-head recipe, text only, 4 slots, 16k context) starts inside a 23.0 GiB
+budget on this card and runs at 257 / 277 tok/s with a 21k-token KV pool. That is a memory test on a 48 GB
+card with the same sm_89 code paths as an RTX 4090, not a run on a 4090: nobody has done that yet. Without
+the int4 head the same budget is short by 60-330 MiB ([attempts](docs/what-did-not-work.md)).
 
 ## Other cards
 

@@ -1,0 +1,3 @@
+PPL en=11.726 code=4.802 all=7.4630 (22628 tokens)
+GSM8K 97.5% of 200 (mean 192 tokens)
+wrote results/p10-fast4bit-head-int4/quality_p10-fast4bit-head-int4.json in 27s

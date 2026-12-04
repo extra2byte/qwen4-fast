@@ -1,0 +1,9 @@
+# p11-head-int4-24gb-budget  2026-12-04T13:05:09Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 13:05:10 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 p11-head-int4-24gb-budget pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=257.9 tok/s | decode(C/meanTPOT)=281.5 | per-stream 240.6-316.9 | tok/step=2.18 | meanTTFT=306 ms | tokens=7866 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 13:05:40 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 p11-head-int4-24gb-budget
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=249.3 tok/s | decode(C/meanTPOT)=256.6 | per-stream 225.5-296.6 | tok/step=1.99 | meanTTFT=82 ms | tokens=7703 finish=length,stop count=usage
+# 2026-12-04 13:06:11 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 p11-head-int4-24gb-budget
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=269.0 tok/s | decode(C/meanTPOT)=277.2 | per-stream 244.9-312.1 | tok/step=2.16 | meanTTFT=84 ms | tokens=7698 finish=length,stop count=usage

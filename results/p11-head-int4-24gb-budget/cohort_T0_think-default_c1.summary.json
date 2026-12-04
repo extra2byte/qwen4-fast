@@ -1,0 +1,29 @@
+{
+ "label": "p11-head-int4-24gb-budget",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "url_path": "/v1/chat/completions",
+ "temperature": "0",
+ "thinking": "default",
+ "max_tokens": 1024,
+ "time": "2026-12-04T13:06:40+0000",
+ "c": 1,
+ "n": 8,
+ "wall_s": 28.620363705791533,
+ "tokens": 7698,
+ "e2e_tps": 268.969328242403,
+ "mean_tpot_ms": 3.6073319283297334,
+ "median_tpot_ms": 3.5456525428604815,
+ "decode_tps": 277.21319242807243,
+ "stream_tps_min": 244.9196456196324,
+ "stream_tps_max": 312.08866717403384,
+ "mean_ttft_ms": 83.55332526843995,
+ "tok_per_step": 2.1608195341004772,
+ "draft_accept_rate": 0.5804097670502386,
+ "finish": [
+  "length",
+  "stop"
+ ],
+ "counted": [
+  "usage"
+ ]
+}

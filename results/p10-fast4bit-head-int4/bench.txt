@@ -1,0 +1,9 @@
+# p10-fast4bit-head-int4  2026-12-04T13:00:06Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 13:00:06 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 p10-fast4bit-head-int4 pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=279.1 tok/s | decode(C/meanTPOT)=283.6 | per-stream 256.9-317.8 | tok/step=2.20 | meanTTFT=42 ms | tokens=7866 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 13:00:34 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 p10-fast4bit-head-int4
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=257.7 tok/s | decode(C/meanTPOT)=262.0 | per-stream 230.1-306.7 | tok/step=2.05 | meanTTFT=36 ms | tokens=7798 finish=length,stop count=usage
+# 2026-12-04 13:01:05 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 p10-fast4bit-head-int4
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=276.3 tok/s | decode(C/meanTPOT)=280.4 | per-stream 243.0-318.5 | tok/step=2.20 | meanTTFT=38 ms | tokens=7882 finish=length,stop count=usage
