@@ -1,206 +1,519 @@
-# qwen4-fast: Qwen4-35B-A3B at twice the stock vLLM speed on one GPU
+# qwen4-fast: Qwen4-35B-A3B on one 48 GB GPU, about twice the stock vLLM speed
 
-**Qwen4-35B-A3B served with vLLM on a single RTX 6000 Ada (48 GB, sm_89): 139 → 290 tok/s for one user,
-270 → 2,421 tok/s for 64 concurrent users, from the official checkpoint.** No new model download: the
-weights are requantized to 4-bit when the server loads them. A patch series for vLLM, launch recipes, and
-benchmarks you can rerun on your own card.
+Qwen4-35B-A3B served with vLLM on one RTX 6000 Ada (48 GB): **139-142 tok/s with the stock recipe,
+312-314 tok/s for one user, 2,264 tok/s summed over 64 concurrent users.** The main model comes from the
+official FP8 checkpoint and is requantized to 4-bit when the server loads it. The cost is about 3% higher
+perplexity, a patched vLLM image for the two fastest recipes, and output that is not bit-exact.
 
-| one RTX 6000 Ada, 300 W | stock vLLM recipe | this repo | |
+This repository holds the launch recipes, a patch series for vLLM, the benchmark scripts, and the raw
+output of every run.
+
+| one RTX 6000 Ada, 300 W, 32k context | stock recipe | `recipes/single-user.env` | `recipes/multi-user.env` |
 |---|---|---|---|
-| single stream, default sampling | 139 tok/s | **290 tok/s** | 2.1x |
-| single stream, greedy | 153 tok/s | **318-326 tok/s** | 2.1x |
-| fastest prompt (maths, greedy) | ~180 tok/s | 470 tok/s | |
-| 8 concurrent streams | 270 tok/s (queues for memory) | 903 tok/s | 3.3x |
-| 64 concurrent streams | does not fit | 2,421 tok/s | |
-| weights on the GPU | 38.3 GiB | 20.8-22.6 GiB | |
-| KV cache left on a 48 GB card | 64k tokens | 811k-860k tokens | |
-| perplexity (lower is better) | 7.195 | 7.403-7.454 | +2.9-3.6% |
+| 1 stream, default sampling (decode rate) | 139-142 tok/s | **312-314 tok/s** (2.2x) | 263-270 tok/s (1.9x) |
+| 1 stream, greedy (decode rate) | 153 tok/s | **336-362 tok/s** | 285-291 tok/s |
+| 1 stream, slowest and fastest of the 8 prompts (default sampling, pass 2) | 122 and 161 tok/s | 233 and 509 tok/s | 227 and 304 tok/s |
+| 8 streams, end-to-end sum | 270 tok/s (requests queue, see below) | 815 tok/s | 804 tok/s |
+| 16 / 32 / 64 streams, end-to-end sum | not measured | not measured | 1,281 / 1,865 / **2,264 tok/s** |
+| weights on the GPU ("Model loading took") | 37.2 GiB | 23.1 GiB, drafter included | 21.6 GiB |
+| KV cache pool | 64k tokens | 431k tokens | 884k tokens |
+| perplexity, 22.6k-token test set | 7.195 | 7.394 (+2.8%) | 7.407 (+3.0%) |
+| perplexity past token 2,048 | 4.916 | 5.069 (+3.1%) | 5.075 (+3.2%) |
+| GSM8K, 200 questions | 98.5% | 98.5% | 97.0% |
+| extra download | none | drafter, about 0.8 GB | none |
+| vLLM image | stock | patched | patched |
 
-What it costs: perplexity rises by about 3% (4-bit weights), and nothing here is bit-exact. Every row is
-measured on this one card with the raw output in [results/](results/); what failed is in
-[docs/what-did-not-work.md](docs/what-did-not-work.md). Speed depends on the prompt: 225-260 tok/s on
-prose, 300-375 on code and structured output, 430-470 on maths.
+Sources: [results/stock-fp8-mtp3-ctx32k][stock], [results/i03-dflash2-all-full][i03],
+[results/i04-mtp-schedule-all-full][i04]; the stock long-context perplexity is from
+[results/r01-ref-fp8-mtp2-drafthead4bit][r01] (same weights). How the numbers are chosen is in
+[How to read the numbers](#how-to-read-the-numbers).
 
-**How:** (1) 4-bit weights at load time for the parts the official FP8 checkpoint leaves in 16-bit: the
-dense trunk, the routed experts and the output head, run through Marlin kernels; (2) speculative decoding
-tuned for this card: the DFlash2 drafter for one user, one or two MTP drafts for many; (3) a calibrated
-(GPTQ) output head; (4) fused hyper-connection kernels for sm_89. The approach is
-[HyperQwen](https://github.com/syv-ai/HyperQwen)'s, ported to Qwen4; this is an independent project, not
-affiliated with syv-ai.
+What to keep in mind before reading further:
 
-**Status:** work in progress, started 2026-12-04, the day after the model was released. Only this card
-has been measured. Have an RTX 4090, 3090, 5090 or L40S? [A 30-minute run](docs/field-tests.md) of
-`bench/field_report.sh` on your card is the most useful contribution right now.
+- **One card, one day.** Everything was measured on 2026-12-04 on one RTX 6000 Ada that other processes
+  shared: vLLM saw 43.86 of 47.45 GiB free at start-up in every run, and `nvidia-smi` showed 3,142 MiB
+  held by other processes where that was recorded (the field report and the [j01] memory trace). No other
+  GPU has been measured.
+- **The stock comparison stops at 8 streams.** The stock recipe was run with a 32k context and its default
+  request slots. Its KV pool then holds 1.96 full-length requests, so at 4 and 8 streams requests wait in
+  the queue (mean time to first token 2.7 s and 9.3 s) and the sum stays at 267-270 tok/s. A smaller context
+  limit or an idle card might lift that; neither was tried. The stock recipe was not run at 16-64 streams.
+- **Quality.** Perplexity is 2.8-3.0% higher than with the official weights on short windows and 3.1-3.2%
+  higher past 2,048 tokens. GSM8K moved by 1.5 points between two runs of the same official weights
+  (98.5% and 97.0%), so it only says "not broken".
+- **Not bit-exact.** Greedy output of the 4-bit configurations differs between restarts
+  ([details](#is-greedy-output-reproducible)).
+- **The two fastest recipes were measured with the patch series mounted over the stock image**, not with
+  the image the Dockerfile builds. The Dockerfile applies the same series; one screening run through the
+  built image is in [results/j01-24gb-patched-image][j01].
+
+The approach is [HyperQwen](https://github.com/syv-ai/HyperQwen)'s, ported to Qwen4. This is an independent
+project, not affiliated with syv-ai, the vLLM project or Alibaba.
 
 ## Quick start
 
+Needs Docker with the NVIDIA runtime, and on the host `python3` (standard library only), `curl` and
+`nvidia-smi`. The only card measured has compute capability 8.9 and 48 GB.
+
 ```bash
 git clone https://github.com/extra2byte/qwen4-fast && cd qwen4-fast
-python3 prepare/hf_fetch.py Qwen/Qwen4-35B-A3B-FP8 models/Qwen4-35B-A3B-FP8 --verify   # 60 GB
-# no patch needed: stock vllm/vllm-openai:qwen4 image, 4-bit at load time, MTP-2 (229-241 tok/s)
+python3 prepare/hf_fetch.py Qwen/Qwen4-35B-A3B-FP8 models/Qwen4-35B-A3B-FP8 --verify   # about 60 GB
+
+# No patch: the stock vllm/vllm-openai:qwen4 image, 4-bit at load time, 229-241 tok/s for one user
 scripts/serve_recipe.sh recipes/fast-4bit.env
+
 curl http://127.0.0.1:18040/v1/chat/completions -H 'Content-Type: application/json' \
-  -d '{"messages":[{"role":"user","content":"Hello"}]}'
+  -d '{"model":"Qwen/Qwen4-35B-A3B","messages":[{"role":"user","content":"Hello"}]}'
+scripts/serve_recipe.sh recipes/fast-4bit.env stop
 ```
 
-The faster rows need the patched image (`docker build -t qwen4-fast:dev .`), see
-[The patched image](#the-patched-image). The server is OpenAI-compatible and binds to localhost.
+The server speaks the OpenAI API and is published on localhost only. It keeps compiled kernels in a
+`cache/` directory next to `models/` (set `CACHE_DIR` to move it); the container writes there as root.
 
-## Measured so far
+The two fastest recipes need three more steps:
 
-One RTX 6000 Ada at 300 W, shared with a 3 GB tenant. Protocol: HyperQwen's 8 real prompts, 1,024 output
-tokens, thinking on, second pass after a restart ([bench/q4bench.py](bench/q4bench.py)).
+```bash
+docker build -t qwen4-fast:dev .        # the stock image plus patches/series
+prepare/calibrate_head.sh               # writes models/q4fast/lm_head_int4_gptq.safetensors, on the CPU (untested, see below)
+scripts/serve_recipe.sh recipes/multi-user.env
 
-| setup | default sampling | greedy | tokens/step | GSM8K (200) | PPL |
+# single-user.env also needs the drafter (a second, small model):
+python3 prepare/hf_fetch.py RadixArk/Qwen4-35B-A3B-Dflash2 models/Qwen4-35B-A3B-Dflash2 --verify
+scripts/serve_recipe.sh recipes/single-user.env
+```
+
+| recipe | image | what it is | one stream, default / greedy |
+|---|---|---|---|
+| [`stock.env`](recipes/stock.env) | stock | official FP8 checkpoint, MTP-3 | 139-142 / 153 |
+| [`fast-flags.env`](recipes/fast-flags.env) | stock | MTP-2, 4-bit draft head, 4-bit trunk; experts stay FP8 | 207-208 / 223 |
+| [`fast-4bit.env`](recipes/fast-4bit.env) | stock | the same plus 4-bit experts | 229-241 / 246-257 |
+| [`fast-4bit-head.env`](recipes/fast-4bit-head.env) | patched, pass `IMAGE=qwen4-fast:dev` | the same plus an int4 output head, round to nearest | 255-262 / 277-280 |
+| [`multi-user.env`](recipes/multi-user.env) | patched | calibrated int4 head, MTP-2 up to 16 running requests and MTP-1 above, fused kernels, 64 request slots | 263-270 / 285-291 |
+| [`single-user.env`](recipes/single-user.env) | patched | calibrated int4 head, DFlash2 drafter with a 4-bit MLP, fused kernels | 312-314 / 336-362 |
+| [`fast-24gb.env`](recipes/fast-24gb.env) | patched, pass `IMAGE=qwen4-fast:dev` | `fast-4bit-head` at 16k context, 4 slots, text only | [not shown to fit 24 GB](#24-gb-cards) |
+
+`prepare/calibrate_head.sh` is meant to build the calibrated head on the CPU from the Hessian in
+[calib/](calib/) (see [GPTQ](#terms)). **It has not been run end to end**: no log of it is under
+`results/`. The head used in the runs here was built from the same statistics on the GPU
+([log](results/f03-gptq.log)). So whether the script works on a fresh clone, and whether its output is
+bit-identical to the head that was measured, is not known. If it fails, that is worth an issue.
+
+The base image is the tag `vllm/vllm-openai:qwen4`. The series is cut against vLLM
+`0.1.dev26393+gf247de72b` and the build stops if the tag has moved to another version; the image used here
+had the digest `sha256:63a160daa7b2` ([report](results/field-report-rtx6000ada-fast-4bit/report.md)).
+
+## Terms
+
+- **MTP** (multi-token prediction): a small draft head that ships inside the Qwen4 checkpoint. After each
+  verified token it proposes N more (MTP-1, MTP-2, MTP-3); the main model checks them in its next pass and
+  keeps the part that agrees. The stock vLLM recipe uses MTP-3.
+- **DFlash2**: a separate drafter model, `RadixArk/Qwen4-35B-A3B-Dflash2` (5 layers, about 0.8 GB). It reads
+  hidden states of five layers of the main model and proposes a block of 7 tokens per step. The server
+  needs `--block-size 2304` to start with it, which `single-user.env` sets.
+- **Tokens per step**: tokens emitted per pass of the main model. Without speculation it is 1.
+- **sm_89**: CUDA compute capability 8.9, the Ada generation (RTX 6000 Ada, RTX 4090, L40S). It has no
+  native 4-bit floating-point arithmetic.
+- **NVFP4, MXFP4**: two 4-bit floating-point weight formats with a shared scale per small block of values.
+  Here they are only storage formats for weights: vLLM converts the weights when it loads them, and on
+  sm_89 runs them through **Marlin**, a matrix kernel that unpacks 4-bit weights while it multiplies.
+  Activations stay 16-bit.
+- **int4 head**: the output layer (`lm_head`, 248,320 x 2,048) stored as 4-bit integers with one scale and
+  zero point per 32 input channels. vLLM can do this at load time by rounding to nearest.
+- **GPTQ**: a quantization method that, instead of rounding each weight to the nearest step, chooses the
+  rounding that keeps the layer's output closest on real inputs. It needs the second moment of those inputs
+  (a 2,048 x 2,048 "Hessian"), collected here from 339,968 hidden states of the model's own generation.
+- **Hyper-connections**: the modules that mix Qwen4's residual streams, 81 per pass, each with a small
+  down and up projection.
+- **Decode rate**: streams x 1000 / mean time per output token. It leaves out the time to first token.
+  **End-to-end rate**: output tokens divided by wall time, first token included.
+- **Screening run**: one discarded pass and one kept pass at one stream. A **full run** adds the
+  concurrency ladder and a third pass that repeats the one-stream measurement.
+
+## How it works
+
+The official FP8 checkpoint quantizes the routed experts and leaves the rest in 16-bit. Of the 5.64 GB one
+decode pass reads, 4.63 GB is 16-bit ([audit](results/audit_fp8.txt), `prepare/audit_weights.py`). The work
+here is to shrink what a step reads, to launch fewer kernels per step, and to get more tokens out of each
+step.
+
+1. **Fewer drafts.** MTP-2 instead of the recipe's MTP-3, and a 4-bit copy of the head for the drafter.
+   Two flags on the stock image: 139-142 becomes 174-175 tok/s.
+2. **4-bit trunk at load time.** The Gated DeltaNet and attention projections become NVFP4 weights through
+   one `--quantization-config` flag: 207-208 tok/s (`recipes/fast-flags.env`).
+3. **4-bit experts at load time.** The FP8 experts are requantized to MXFP4: 229-241 tok/s, and the weights
+   drop from 35.7 to 22.6 GiB (`recipes/fast-4bit.env`). Up to here no patch is needed.
+4. **int4 output head.** Two small patches let the load-time int4 format apply to Qwen4's `lm_head` on
+   sm_89: 255-262 tok/s. Rounding to nearest costs perplexity (7.345 to 7.463); a GPTQ-calibrated head
+   takes about half of that back (7.403) at the same speed.
+5. **Speculation by load.** For one user the DFlash2 drafter yields 2.7-3.2 tokens per step against about
+   2.0-2.2 for MTP-2. For many users a schedule runs MTP-2 up to 16 running requests and MTP-1 above.
+6. **Fused hyper-connection kernels.** vLLM fuses these kernels on newer GPUs only; a patch enables two of
+   them on sm_89. Measured +7% without speculation and +4-9% with MTP-2.
+
+## Results
+
+### How to read the numbers
+
+One rule for every number in this repository's documents:
+
+- **Protocol.** HyperQwen's 8 prompts, 1,024 output tokens each, thinking on
+  ([bench/q4bench.py](bench/q4bench.py), [scripts/run_experiment.sh](scripts/run_experiment.sh)). Pass 1
+  after a server start includes kernel compilation and is discarded. Passes 2 and 3 are kept.
+- **One stream:** the `decode(C/meanTPOT)` value of the kept passes in `results/<run>/bench.txt`. A
+  configuration measured in several runs is quoted as the range over all kept passes of all those runs.
+- **Several streams:** the end-to-end rate `e2e=` of the kept row, one pass per level. The decode rate is
+  never used there: it ignores queueing.
+- **Quality** is from `quality.txt` and `longctx.txt` of the run, **memory** from the `Model loading took`
+  and `GPU KV cache size` lines of its `server.log`.
+- **Context limit** is 32,768 tokens unless a row says otherwise (`MAX_LEN` in the run's `env.txt`).
+- **Spread.** Kept passes of one configuration differ by up to 5% at default sampling (228.8 and 240.9 in
+  [p06]) and 7% greedy (336.4 and 361.6 in [i03]). Differences smaller than that between two rows are not
+  established.
+- "Patched tree" in an `env.txt` means the series in [patches/](patches/) was mounted over the stock image.
+
+### One stream
+
+Decode rate in tok/s, default sampling / greedy. "s" marks a screening run (one kept pass), "f" a full run
+(two kept passes).
+
+| # | configuration | default | greedy | tokens per step | runs |
 |---|---|---|---|---|---|
-| no speculation | 114 tok/s | 115 tok/s | 1 | 98.5% | 7.195 |
-| stock: official FP8 checkpoint, MTP-3 | 139 tok/s | 153 tok/s | 2.13 / 2.34 | 98.5% | 7.195 |
-| MTP-2 | 156 tok/s | 162 tok/s | 2.12 / 2.20 | same weights | same weights |
-| MTP-2 + 4-bit draft head (two flags, no patch) | 175 tok/s | 183 tok/s | 2.09 / 2.19 | same weights | same weights |
-| + 4-bit dense trunk at load time (one flag) | 207 tok/s | 223 tok/s | 2.03 / 2.20 | 98.0% | 7.273 |
-| + 4-bit routed experts at load time (`recipes/fast-4bit.env`) | **229-241 tok/s** | **246-257 tok/s** | 2.0-2.1 / 2.1-2.2 | 98.5% | 7.345 |
-| + int4 target `lm_head` (`recipes/fast-4bit-head.env`, needs two patches) | **255-265 tok/s** | **277-280 tok/s** | 2.0-2.1 / 2.2 | 97.5% | 7.463 |
-| same, head calibrated with GPTQ (`prepare/gptq_lm_head.py`) | 265 tok/s | 277-287 tok/s | 2.0-2.1 / 2.2 | 99.0% | 7.403 |
-| 4-bit, no speculation, calibrated int4 head (reference) | 182 tok/s | 186 tok/s | 1 | | |
-| 4-bit + DFlash2 drafter, BF16 head (needs `qwen4-dflash2-taps.patch`) | 249-256 tok/s | 265-285 tok/s | 2.8-2.9 / 3.0-3.1 | | |
-| 4-bit + DFlash2 + int4 head (round-to-nearest) | **289-290 tok/s** | **318-326 tok/s** | 2.7-2.8 / 3.0-3.1 | 97.5% | 7.454 |
+| | **official FP8 weights** | | | | |
+| 1 | no speculation | 113.8 | 115.1 | 1 | [q01] s |
+| 2 | MTP-3: the stock recipe | 139.2-142.1 | 153.1-153.2 | 2.13-2.17 / 2.34 | [stock] f |
+| 3 | MTP-2 | 156.3 | 161.8 | 2.12 / 2.20 | [q03] s |
+| 4 | MTP-3, 4-bit draft head | 170.5 | 178.7 | 2.19 / 2.31 | [q04] s |
+| 5 | MTP-2, 4-bit draft head | 173.6-174.9 | 183.1-183.8 | 2.06-2.09 / 2.19-2.20 | [q05] s, [r01] s |
+| | **4-bit trunk** (row 5 plus one flag: `fast-flags.env`) | | | | |
+| 6 | MTP-2, 4-bit draft head | 206.8-208.2 | 222.7-223.2 | 2.03-2.05 / 2.20-2.21 | [p03] s, [p03b] s |
+| | **4-bit trunk and experts** | | | | |
+| 7 | no speculation | 156.8-157.7 | 159.7-160.5 | 1 | [e01] f |
+| 8 | MTP-2, 4-bit draft head: `fast-4bit.env` | 228.8-240.9 | 246.1-257.1 | 1.99-2.09 / 2.14-2.23 | [p05] s, [p06] f, [field] f |
+| 9 | DFlash2 | 249.4-256.0 | 264.9-280.6 | 2.79-2.86 / 2.98-3.12 | [d01] s, [e02] f |
+| | **4-bit trunk and experts, int4 head, round to nearest** | | | | |
+| 10 | MTP-2: `fast-4bit-head.env` | 255.1-262.0 | 277.5-280.4 | 2.01-2.05 / 2.20 | [p10] s, [e03] f |
+| 11 | DFlash2 | 289.1-299.6 | 317.6-326.4 | 2.74-2.83 / 3.00-3.10 | [d02] s, [f01] f |
+| | **4-bit trunk and experts, int4 head calibrated with GPTQ** | | | | |
+| 12 | no speculation | 181.4-182.5 | 184.5-186.0 | 1 | [g01] f |
+| 13 | MTP-1 | 248.6-250.8 | 262.6-264.7 | 1.70-1.71 / 1.80 | [g03] f |
+| 14 | MTP-2 | 253.4-265.5 | 277.0-281.1 | 2.00-2.08 / 2.16-2.21 | [f04] s, [g02] f |
+| 15 | DFlash2, 4-bit drafter MLP | 315.3 | 326.4 | 2.87 / 2.96 | [h03] s |
+| | **the same, fused hyper-connection kernels on** | | | | |
+| 16 | no speculation | 195.3 | 198.3 | 1 | [i01] s |
+| 17 | MTP-2 | 275.5 | 292.6 | 2.06 / 2.19 | [i02] s |
+| 18 | MTP-2 up to 16 requests, MTP-1 above: `multi-user.env` | 262.6-270.2 | 285.4-291.0 | 2.03-2.04 / 2.18-2.22 | [i04] f |
+| 19 | DFlash2, 4-bit drafter MLP: `single-user.env` | 311.6-313.8 | 336.4-361.6 | 2.73-2.79 / 2.99-3.19 | [i03] f |
 
-All rows: 32k context, single stream. The rows below the stock recipe are screening runs (one kept pass
-after one discarded pass); run-to-run spread is about 2%, so differences under 5% are not established.
-The third MTP draft costs more than it returns on this card. The 4-bit trunk moves perplexity by +1.1%;
-GSM8K differs by one question in 200. Greedy output is not reproducible here in any configuration:
-the stock recipe diverges from its own no-speculation run within the first 4% of the text, and the same
-configuration started twice diverges as early (`bench/compare_outputs.py`,
-[details](docs/what-did-not-work.md)). Every emitted token is checked by the target model, but nothing
-here is called lossless or bit-exact.
+What differs inside a row or between neighbours, where it is more than the heading says:
 
-DFlash2 depends on the prompt far more than MTP does (greedy, one pass): 446 tok/s on the maths prompt,
-300-350 on code, JSON and a summary that quotes its input, 225-260 on prose. The quality battery run with DFlash2 on gives the same numbers as
-with MTP-2 on the same weights (GSM8K 97.5%, needle 15/15, PPL 7.454 against 7.463), which is the check that
-its 8-position rollback works. At 8 concurrent streams DFlash2 is behind MTP-2 (783 against 903 tok/s):
-DFlash2 is the single-user setting, MTP-2 the multi-user one.
+- Row 5: [r01] had the patched tree mounted, [q05] not; the flags are the same.
+- Row 8: [p06] ran with a 131k context and 64 request slots, [field] with 32k and 64 slots (footnote (c) under the
+  next table) on the stock image, [p05] with 32k and default slots.
+- Rows 12, 13, 14 ([g01], [g02], [g03]) and row 18 ran with `--max-num-seqs 64`; [f04], [i01] and [i02] with
+  the default.
+- Rows 8 and 10 differ in two things: the int4 target head, and the drafter sharing that head instead of
+  its own NVFP4 copy.
+- Rows 11 and 15 differ in two things: the head is calibrated, and the drafter's MLP is 4-bit
+  ([patches/dflash2-cost-knobs.patch](patches/dflash2-cost-knobs.patch)). They were not measured apart.
+- Rows 1-5 ran on the stock image except [r01]; rows 6-7 and 9-19 had the patched tree mounted, although
+  rows 6-8 use no patched code path. In row 8 only [p06] and [field] ran on the stock image itself.
 
-The trunk row is this flag on the stock image, with the Gated DeltaNet and attention projections
-quantized to NVFP4 weights at load time and run through Marlin:
+Readings:
 
-```
---quantization-config '{"targets": {
-  "re:.*\\.linear_attn\\.(in_proj_qkvz|in_proj_qkv|in_proj_z|out_proj)$": "nvfp4_weight_only",
-  "re:.*\\.self_attn\\.(qkv_proj|q_proj|k_proj|v_proj|o_proj)$": "nvfp4_weight_only",
-  "re:.*\\.self_attn\\.indexer\\.index_qk_proj$": "nvfp4_weight_only"}}'
---speculative-config '{"method":"mtp","num_speculative_tokens":2,"index_share_for_mtp_iteration":true,"draft_lm_head_quantization":"nvfp4"}'
-```
+- A third MTP draft does not pay on this card: 139-142 with MTP-3 against 156 with MTP-2 (rows 2 and 3).
+  With a 4-bit draft head the two are 2-3% apart, inside the spread (rows 4 and 5).
+- MTP-1 against MTP-2 at one stream (rows 13 and 14): at default sampling the two are inside the spread
+  (248.6-250.8 against 253.4-265.5). Greedy, MTP-2 is 5-7% ahead in every kept pass (277.0-281.1 against
+  262.6-264.7).
+- DFlash2 depends on the prompt far more than MTP does. In the kept pass of [i03] at default sampling the
+  8 prompts run from 233 tok/s (a long article in Danish) to 509 (a summary that quotes its input); in
+  [i04] with MTP they run from 227 to 304.
+- With DFlash2 the fused kernels show no gain at default sampling (rows 15 and 19), and the greedy
+  difference is inside the spread of row 19 itself.
 
-It also frees memory: weights 38.3 -> 35.7 GiB, KV pool 64k -> 137k tokens.
+### Several streams
 
-The last row adds `"re:.*\\.mlp\\.experts.*": {"weight": "mxfp4", "activation": null}` to the targets: the FP8
-experts are requantized to MXFP4 weights at load time and run through Marlin. Weights drop to 22.6 GiB and
-the KV pool grows to 811k tokens. No patch and no new checkpoint: the stock image and the official FP8
-download.
+End-to-end rate in tok/s summed over the streams, default sampling, one kept pass per level. The 1-stream
+column is the pass-2 end-to-end value of the same run, so it is slightly lower than the decode rate above.
 
-Concurrency, same recipe at a 131k context (end-to-end output rate; the stock recipe stops at 270 tok/s
-because requests queue for memory):
+| configuration | 1 | 2 | 4 | 8 | 16 | 32 | 64 | run |
+|---|---|---|---|---|---|---|---|---|
+| stock recipe | 137.2 | 218.3 | 267.3 | 270.0 | | | | [stock] |
+| 4-bit, no speculation | 156.1 | 260.0 | 448.9 | 688.8 | | | | [e01] |
+| `fast-4bit.env`, 131k context, 64 slots | 237.4 | 387.9 | 598.8 | 808.1 | | | | [p06] |
+| `fast-4bit.env`, stock image, 64 slots (c) | 226.7 | | | | 1,198.0 | 1,667.6 | 1,986.2 | [field] |
+| `fast-4bit-head.env` (MTP-2) | 252.2 | 411.5 | 652.4 | 902.5 | | | | [e03] |
+| DFlash2, int4 head, round to nearest | 282.7 | 433.8 | 595.1 | 782.5 | | | | [f01] |
+| calibrated head, no speculation, 64 slots | 180.0 | | | | 1,094.1 | 1,564.0 | 2,113.6 | [g01] |
+| calibrated head, MTP-1, 64 slots | 248.0 | | | | 1,224.8 | 1,885.0 | 2,421.3 | [g03] |
+| calibrated head, MTP-2, 64 slots | 250.3 | | | | 1,290.0 | 1,701.5 | 2,172.2 | [g02] |
+| `multi-user.env` (64 slots) | 258.6 | 431.1 | 625.6 | 803.8 | 1,280.6 | 1,864.9 | 2,263.6 | [i04] |
+| `single-user.env` | 302.6 | 460.3 | 650.4 | 814.5 | | | | [i03] |
 
-| streams | 1 | 2 | 4 | 8 | 16 | 32 | 64 |
-|---|---|---|---|---|---|---|---|
-| stock recipe | 137 | 218 | 267 | 270 | - | - | - |
-| 4-bit + calibrated int4 head, no speculation | 181 | | | | 1,094 | 1,564 | 2,114 |
-| same, MTP-1 | 246 | | | | 1,225 | **1,885** | **2,421** |
-| same, MTP-2 | **253** | 412 | 652 | 903 | **1,290** | 1,702 | 2,172 |
+Empty cells were not measured. Rows without "64 slots" ran with vLLM's default number of request slots.
 
-MTP-2 wins up to 16 streams, MTP-1 from 32 up (one pass each at 16-64; a schedule that switches at 16 is
-being measured). The 2/4/8 columns of the MTP-2 row are from the run with the round-to-nearest head.
+(c) The 64 slots of the [field] run are from that run's `env.txt`, which is not in the committed folder;
+the committed report cuts the recipe line before `EXTRA_ARGS`.
+
+- **MTP depth by load.** With a fixed depth, MTP-2 is ahead at 16 streams (1,290 against 1,225) and MTP-1
+  at 32 and 64 (1,885 and 2,421 against 1,702 and 2,172), one pass each. `multi-user.env` switches at 16
+  running requests and lands within about 1% of the better fixed depth at 16 and 32 (0.7% and 1.1% below).
+- **At 64 streams `multi-user.env` is 6.5% below fixed MTP-1** (2,264 against 2,421, one pass each). The two
+  runs also differ in the fused kernels, which are on in [i04] and off in [g03]; which of the two causes
+  the gap was not measured. If you only ever serve 32 or more streams, fixed MTP-1 is the measured best.
+- **At 8 streams `multi-user.env` measured 804 tok/s**, with a mean time to first token of 1.2 s in that
+  cohort, against 903 for MTP-2 with the round-to-nearest head and default slots ([e03]). One pass each;
+  the cause was not looked into.
+- **`single-user.env` was not measured above 8 streams.** At 8 it is level with `multi-user.env` (815
+  against 804) and it has half the KV pool, so `multi-user.env` is the one to use for many users.
+- At 64 streams with `multi-user.env` each stream gets 41-82 tok/s and the mean time to first token is
+  0.8 s.
+- The 16/32/64 levels of [p06] are left out: that ladder ran 8 streams at every level
+  ([what did not work](docs/what-did-not-work.md)).
+
+### Memory
+
+From each run's `server.log`. The KV pool is what vLLM had left on this card with 43.86 of 47.45 GiB free
+at start-up; it also depends on the number of request slots and on the speculation method.
+
+| configuration | Model loading took | KV pool, tokens | run |
+|---|---|---|---|
+| stock recipe (MTP-3) | 37.16 GiB | 64,299 | [stock] |
+| MTP-2, 4-bit draft head | 37.43 GiB | 48,106 | [q05] |
+| + 4-bit trunk | 35.69 GiB | 136,649 | [p03] |
+| + 4-bit experts (`fast-4bit.env`) | 22.55 GiB | 810,833 | [p05] |
+| + int4 head (`fast-4bit-head.env`) | 21.61 GiB | 859,637 | [p10] |
+| `multi-user.env` (64 slots) | 21.61 GiB | 884,038 | [i04] |
+| DFlash2, int4 head | 23.38 GiB | 423,071 | [f01] |
+| `single-user.env` | 23.10 GiB | 430,717 | [i03] |
+
+The stock recipe does not start on this card with `--max-model-len auto`: 38.31 GiB of weights and
+non-torch memory, 1.26 GiB of activations and 2.8 GiB of CUDA graphs leave nothing for the KV cache
+([log](results/stock-fp8-mtp3-auto-FAILED/server.log)). All stock numbers here use a 32k limit.
+
+## Quality
+
+[bench/quality.py](bench/quality.py): perplexity over 22,628 tokens (40 English windows from wikitext-2 and
+40 windows of Python source) and 200 GSM8K questions. [bench/longctx.py](bench/longctx.py): perplexity over
+22,462 tokens past position 2,048, and a planted line to retrieve from about 19.8k tokens of context, 15
+trials. Percentages are against the official weights: 7.1948 from [stock] and, for the long-context
+column, 4.9157 from [r01], the only official-weights run with that test.
+
+| weights | speculation in the run | PPL | PPL past 2,048 | needle | GSM8K | run |
+|---|---|---|---|---|---|---|
+| official FP8 | MTP-3 | 7.1948 | | | 98.5% | [stock] |
+| official FP8 | MTP-2 | 7.2015 | 4.9157 | 15/15 (a) | 97.0% | [r01] |
+| + 4-bit trunk | MTP-2 | 7.2733 (+1.1%) | | | 98.0% | [p03] |
+| + 4-bit trunk | MTP-2 | 7.2663 (+1.0%) | 4.9901 (+1.5%) | 14/15 (a) | 98.0% | [p03b] |
+| + 4-bit experts | MTP-2 | 7.3449 (+2.1%) | 5.0489 (+2.7%) | 15/15 (a) | 98.5% | [p05] |
+| + int4 head, round to nearest | MTP-2 | 7.4630 (+3.7%) | 5.1145 (+4.0%) | 15/15 | 97.5% | [p10] |
+| the same | DFlash2 | 7.4535 (+3.6%) | 5.1086 (+3.9%) | 15/15 | 97.5% | [f01] |
+| + int4 head, GPTQ | MTP-2 | 7.4029 (+2.9%) | 5.0624 (+3.0%) | 15/15 | 99.0% | [f04] |
+| `single-user.env` | DFlash2 | 7.3939 (+2.8%) | 5.0692 (+3.1%) | 15/15 | 98.5% | [i03] |
+| `multi-user.env` | MTP schedule | 7.4073 (+3.0%) | 5.0746 (+3.2%) | 15/15 | 97.0% | [i04] |
+
+(a) These three runs used an earlier wording of the planted line. The one miss was a refusal: the answer
+mentions a suspected prompt injection. The line was reworded afterwards and refusals are now counted
+apart; the rows without (a) use the new wording, so the needle column is not one test throughout.
+
+- The same weights measured twice give 7.1948 and 7.2015, and 7.2733 and 7.2663: perplexity repeats to
+  about 0.1%. The three GPTQ rows span 0.18% (7.3939 to 7.4073) and 0.24% past 2,048 tokens (5.0624 to
+  5.0746). That is about twice the repeat figure, from three runs, so no difference between them is
+  established, and neither is their equality. Two of the three ran with the fused kernels on, whose
+  outputs are not bit-identical to the unfused path.
+- The quality battery runs with the drafter on. That DFlash2 gives the same numbers as MTP-2 on the same
+  weights (rows [p10] and [f01]) is the check that its rollback works.
+- GSM8K ranges from 97.0% to 99.0% with no pattern; one question is 0.5 points.
+- **The GPTQ gain is measured in-domain.** The calibration prompts are GSM8K test questions 200-300, later
+  parts of the same wikitext-2 file, the 8 benchmark prompts and 8 code tasks
+  ([prepare/build_draft_vocab.py](prepare/build_draft_vocab.py)). The quality battery uses questions 0-199
+  and the first part of that file. The slices do not overlap, but they come from the same sources, so the
+  gain on unrelated text may be smaller. That was not measured.
+- No task benchmark beyond GSM8K was run.
+
+### Is greedy output reproducible?
+
+Checked with [bench/compare_outputs.py](bench/compare_outputs.py) on the saved greedy texts of two runs
+(8 prompts, about 1,024 tokens each; "prefix" is the mean share of the text before the first difference).
+
+| pair | identical | prefix |
+|---|---|---|
+| official weights, stock image, two server starts: [stock] and [q04] (MTP-3), [q03] and [q05] (MTP-2). Each pair differs in the draft head's precision only | 8 of 8, both pairs | 100% |
+| official weights, same flags, stock image against patched tree: [q05] and [r01] | 2 of 8 | 29% |
+| 4-bit trunk, same configuration restarted: [p03] and [p03b] | 2 of 8 | 31% |
+| 4-bit trunk and experts, same weights and speculation in two runs: [p05] and [p06], [p10] and [e03], [d01] and [e02], [d02] and [f01], [f04] and [g02]. [p05] and [p06] also differ in context limit, request slots and image; [f04] and [g02] in request slots | 0 of 8 | 5-8% |
+| with against without speculation, same weights: [q01] and [stock], [q01] and [q03], [e01] and [e02], [g01] and [g02] | 0 of 8 | 4-7% |
+
+So: on the official weights and the stock image, greedy output came back byte for byte after a restart,
+even with a different draft head. With 4-bit weights it did not, in any pair. And a run with a drafter
+never reproduced the run without one, on any weights. Read side by side (two prompts of [p10] and [e03]),
+the texts part into equivalent wording: "a `threading.RLock` (or Lock) guarding" against "a single
+`threading.RLock` guarding". A strict restart of one unchanged configuration on the stock image is not among
+the saved runs. Nothing here is called lossless.
 
 ## Where a step goes
 
-One no-speculation decode step on the 4-bit model with the int4 head, profiled on the running server
-(`bench/profile_step.py`, [output](results/h02-profile-nospec.txt)): 5.54 ms, the GPU busy for 97.3% of
-it, 1,346 kernel launches. The server's Python is not the cost; rewriting it would buy at most the 2.7%
-the GPU idles.
+One decode step without speculation, 4-bit model with the calibrated int4 head, fused kernels off,
+profiled on the running server ([bench/profile_step.py](bench/profile_step.py),
+[output](results/h02-profile-nospec.txt)). The output file does not record these settings; they are in
+the command that produced it, line 11 of [scripts/queue_h.sh](scripts/queue_h.sh). With the profiler attached the step takes 5.54 ms (5.36 ms
+without it). The GPU is busy for 97.3% of the step and idle for 0.15 ms, so the server's Python is not the
+cost: removing it entirely would gain at most 2.7%.
 
-| kernels | calls per step | ms per step |
+| kernels | launches per step | summed time per step |
 |---|---|---|
-| Marlin, 4-bit dense trunk and head | 81 | 1.53 |
-| cuBLAS small BF16 GEMV (shared experts, routers, ...) | 191 | 1.08 |
-| Marlin MoE, 4-bit experts | 80 | 0.96 |
-| hyper-connection down and up GEMMs, BF16 | 162 | 1.16 |
-| cuBLAS split-K reduce | 121 | 0.58 |
-| everything else (GDN, routing, attention, sampling) | ~700 | ~0.9 |
+| `marlin::Marlin` (4-bit dense layers) | 81 | 1.53 ms |
+| cuBLAS `gemvx` (small 16-bit matrix-vector products) | 191 | 1.08 ms |
+| `marlin_moe_wna16::Marlin` (4-bit experts) | 80 | 0.96 ms |
+| two cutlass 16-bit GEMMs | 162 | 1.16 ms |
+| cuBLAS `splitKreduce` (second half of GEMMs counted above) | 121 | 0.58 ms |
+| everything else | 711 | 1.29 ms |
+| total | 1,346 | 6.59 ms |
 
-About 470 small BF16 GEMMs of 5-8 us each are what is left; they are bound by per-kernel cost, not by
-bytes, so quantizing them does not help and fusing them does.
-[patches/hc-fused-sm89.patch](patches/hc-fused-sm89.patch) turns on fused hyper-connection kernels for
-sm_89 (off by default): 1.40 -> 1.01 ms per pass in a cold bench
-([output](results/h01-hc-fused-coldbench.txt)); the server A/B is running.
+The times add up to 6.59 ms, 119% of the step, because kernels run on two streams that overlap; the column
+shows where GPU time goes, not a split of the 5.54 ms. The profile names kernels, not modules: reading the
+`gemvx` and cutlass rows as the hyper-connections, routers and shared experts is an inference from the
+call counts.
 
-Quality of the three weight sets, same battery ([bench/quality.py](bench/quality.py),
-[bench/longctx.py](bench/longctx.py)):
+About 350 small 16-bit matrix products of 5-8 microseconds each remain. They are too small to gain from
+4-bit weights, so the lever is fewer launches.
+[patches/hc-fused-sm89.patch](patches/hc-fused-sm89.patch) fuses the hyper-connection kernels
+(`VLLM_QWEN4_HC_FUSED_SM89=1`, off by default):
 
-| weights | PPL (short windows) | PPL past token 2,048 | needle at ~19.8k tokens | GSM8K (200) |
-|---|---|---|---|---|
-| official FP8 | 7.195 - 7.202 | 4.916 | 15/15 | 97.0 - 98.5% |
-| + 4-bit dense trunk | 7.266 - 7.273 (+1.0%) | 4.990 (+1.5%) | 14/15 | 98.0% |
-| + 4-bit experts | 7.345 (+2.1%) | 5.049 (+2.7%) | 15/15 | 98.5% |
-| + int4 `lm_head` | 7.463 (+3.7%) | 5.115 (+4.0%) | 15/15 | 97.5% |
-| + int4 `lm_head`, GPTQ on 340k of the model's own hidden states | 7.403 (+2.9%) | 5.062 (+3.0%) | 15/15 | 99.0% |
+| | unfused | fused | runs |
+|---|---|---|---|
+| cold bench, ms per pass of 81 modules, 1 / 4 / 8 / 16 positions | 1.40 / 1.35 / 1.35 / 1.37 | 1.01 / 1.01 / 1.06 / 1.45 | [h01] |
+| server, no speculation, default / greedy | 181.4-182.5 / 184.5-186.0 | 195.3 / 198.3 | [g01], [i01] |
+| server, MTP-2, default / greedy | 253.4-265.5 / 277.0-281.1 | 275.5 / 292.6 | [f04] and [g02], [i02] |
 
-GSM8K moved by 1.5 points between two runs of the same weights, so it only says "not broken". The one
-needle miss was a refusal, not a retrieval failure: the model quoted the planted line and declined to
-repeat it as a suspected prompt injection.
+That is +7% without speculation and +4% to +9% with MTP-2, from one screening pass with the kernels on.
+[g01] and [g02] ran with 64 request slots, the fused runs with the default. At 16 positions the fully fused
+pair is slower than the unfused path in the cold bench, so the fused down kernel is limited to small
+batches (`VLLM_QWEN4_HC_FUSED_SM89_DOWN_MAX_M`, default 4; `single-user.env` sets 8).
 
-Two things the stock recipe shows on this card:
+## 24 GB cards
 
-- It does not start with `--max-model-len auto`: weights take 38.3 GiB, CUDA graphs 2.8 GiB, and nothing
-  is left for the KV cache ([log](results/stock-fp8-mtp3-auto-FAILED/server.log)). With a 32k limit it
-  starts, and concurrency stops paying at 4 streams (270 tok/s aggregate) because requests queue for memory.
-- The official FP8 checkpoint quantizes only the routed experts. Of the 5.64 GB one decode step reads,
-  4.63 GB is still BF16: Gated DeltaNet and attention projections, `lm_head`, hyper-connections
-  ([audit](results/audit_fp8.txt), `prepare/audit_weights.py`). On this card a 34 MB projection costs
-  39.7 µs in BF16 and 13.2 µs in int4 through Marlin (`experimental/gemm_coldbench.py`).
+**Not shown to fit.** No 24 GB card has been tried. What exists is an emulation on the 48 GB card with
+`--gpu-memory-utilization 0.485`, which vLLM reads as 23.01 GiB. That setting limits what vLLM plans to
+use; it does not limit what the process can take from the card. The result is mixed:
 
-Everything that failed, lost or made no difference is in
-[docs/what-did-not-work.md](docs/what-did-not-work.md).
+| run | settings | result |
+|---|---|---|
+| [p07](results/p07-FAILED-24gb-budget/error.txt) | `fast-4bit.env`, 32k context, default slots, vision on | no memory for the KV cache |
+| [p08](results/p08-FAILED-24gb/error.txt) | the same at 16k context (b) | 0.2 GiB left for the KV cache, 0.53 GiB needed |
+| [p09](results/p09-FAILED-24gb/error.txt) | the same at 8k context, budget raised to 23.7 GiB (b) | 0.41 GiB left, 0.47 GiB needed |
+| [p11] | `fast-24gb.env`: int4 head, 16k context, 4 slots, text only | starts with a 21,005-token KV pool; 256.6 / 277.2 tok/s (screening) |
+| [j01] | the same through the built image, plus the calibrated head and fused kernels | starts with a 21,425-token KV pool; 274.7 / 297.8 tok/s (screening) |
 
-## What is being built
+(b) These two folders hold only the error message. That the runs also used 4 request slots and text only
+is from the notes of the day, not from a committed file.
 
-- A quantized target `lm_head` ([patches/qwen4-lm-head-quant.patch](patches/qwen4-lm-head-quant.patch)); the int4
-  head path currently asserts on sm_89 ([log](results/p01-FAILED-int4-head/server.log)).
-- A draft vocabulary for the MTP drafter: it scores a counted slice of the head instead of all 248,320
-  rows ([patches/mtp-draft-vocab.patch](patches/mtp-draft-vocab.patch), `prepare/build_draft_vocab.py`).
-- DFlash2 drafting ([patches/qwen4-dflash2-taps.patch](patches/qwen4-dflash2-taps.patch), written and reviewed,
-  not yet run on the GPU; the taps follow tonyd2wild's diff, see NOTICE), context lookup, kernel choices for sm_89.
+What the two starts show, and why that is not a fit:
 
-The draft vocabulary measured +2% with a borrowed id list, inside the noise; it is being re-counted on
-Qwen4's own outputs before it gets a row.
+- **vLLM's own accounting is inside the setting, with room for one request.** In [p11] it reports
+  21.2 GiB of weights and non-torch memory, 0.66 GiB of activations and 0.33 GiB of CUDA graphs. After
+  warm-up it sized the KV cache to 50 blocks, 0.68 GiB, 21,005 tokens, which it reports as fitting the
+  23.01 GiB setting (its first estimate of 1.15 GiB was cut back). That is 1.28 requests of 16,384 tokens:
+  one request, not the four the recipe has slots for. [j01] is the same: 51 blocks, 0.69 GiB, 21,425
+  tokens, 1.31 requests.
+- **`nvidia-smi` shows more than vLLM counts.** After the runs the card showed 26,969 MiB ([p11]) and
+  26,951 MiB ([j01]) in use (`gpu_after.txt`). Other processes held 3,142 MiB before and after the [j01]
+  run; for [p11] that baseline is assumed, its folder does not record it. That leaves about 23.3 GiB for
+  the server. A 24 GB card has 24,564 MiB, 23.99 GiB, before a desktop or anything else takes its share.
+- **Memory peaks higher during the run.** [results/j01-24gb-memtrace.txt](results/j01-24gb-memtrace.txt)
+  is 982 bare numbers with no header, unit or timestamps, and no script in this repository writes it. Read
+  as `nvidia-smi` used memory in MiB sampled during the [j01] run (its first and last value are 3,142 and
+  its last level, 26,951, equals [j01]'s `gpu_after.txt`), it rises steadily to 26,095, then reaches
+  28,593 for one sample (sample 169), early enough to be start-up, though the file cannot say which phase.
+  After that it moves between 24,405 and 27,205 and ends at 26,887-26,951. Above the 3,142 baseline the
+  peak is 24.9 GiB, more than a 24 GB card has; the later maximum is 23.5 GiB and the final level
+  23.2-23.3 GiB. Whether the server would get by with less on a card where the limit is physical is not
+  known.
 
-## Run it
+The budget is not part of `recipes/fast-24gb.env`. To repeat the emulation on a larger card:
+`GPU_UTIL=0.485 IMAGE=qwen4-fast:dev scripts/serve_recipe.sh recipes/fast-24gb.env`. On a real 24 GB card
+run the recipe as it is and please [report](docs/field-tests.md) what happens, a failed start included.
+`single-user.env` loads 23.1 GiB of weights and was not tried under this budget.
 
-```bash
-python3 prepare/hf_fetch.py Qwen/Qwen4-35B-A3B-FP8 models/Qwen4-35B-A3B-FP8 --verify
-bench/field_report.sh recipes/stock.env          # or recipes/fast-flags.env
-```
+## What did not work
 
-## 24 GB
+[docs/what-did-not-work.md](docs/what-did-not-work.md) lists what failed to start, what ran and lost, and
+which measurements misled, each with its evidence.
 
-`recipes/fast-24gb.env` (the int4-head recipe, text only, 4 slots, 16k context) starts inside a 23.0 GiB
-budget on this card and runs at 257 / 277 tok/s with a 21k-token KV pool. That is a memory test on a 48 GB
-card with the same sm_89 code paths as an RTX 4090, not a run on a 4090: nobody has done that yet. Without
-the int4 head the same budget is short by 60-330 MiB ([attempts](docs/what-did-not-work.md)).
+## Field tests
 
-## Other cards
+Only one card has been measured. [docs/field-tests.md](docs/field-tests.md) is a protocol of about 15
+minutes per recipe (`bench/field_report.sh`) that writes a report to paste into an issue. The first
+[report](results/field-report-rtx6000ada-fast-4bit/report.md) is this card running `fast-4bit.env` on the
+stock image.
 
-Only this one card has been measured. If you have another, [docs/field-tests.md](docs/field-tests.md) is a
-30-minute protocol (`bench/field_report.sh`) that writes a report you can paste into an issue.
+## Patches
 
-## The patched image
+[patches/series](patches/series) lists seven patches against vLLM `0.1.dev26393+gf247de72b`, applied in
+order by the [Dockerfile](Dockerfile) with `patch --fuzz 0`. Each patch is inactive unless the setting
+named below is given. That a patched server is numerically identical to the stock one was not shown: with
+the same flags, greedy output of the patched tree matched the stock image on 2 of 8 prompts ([q05] and
+[r01]), where two stock-image starts matched on 8 of 8.
 
-Recipes that name a patch need the series in [patches/](patches/) applied to the base image:
+| patch | what it does | measured effect | default |
+|---|---|---|---|
+| [qwen4-lm-head-quant](patches/qwen4-lm-head-quant.patch) | passes the quantization config to Qwen4's `lm_head`, so a recipe can target it | none alone; needed for the int4 head | only when a recipe targets `lm_head` |
+| [lm-head-int4-sm89](patches/lm-head-int4-sm89.patch) | fixes an assertion in Marlin when the load-time int4 head is used | with the patch above: 228.8-240.9 to 255.1-262.0 tok/s, perplexity 7.345 to 7.463 (rows 8 and 10) | same |
+| [mtp-draft-vocab](patches/mtp-draft-vocab.patch) | the MTP drafter scores a counted subset of the output rows (`VLLM_MTP_DRAFT_VOCAB_IDS`) | 210.3 against 206.8-208.2 tok/s with a borrowed id list ([p04](results/p04-dense4bit-mtp2-draftvocab41k/bench.txt)): inside the spread | off; in no recipe |
+| [qwen4-dflash2-taps](patches/qwen4-dflash2-taps.patch) | the Qwen4 model hands DFlash drafters the hidden states they need | makes DFlash2 run: rows 9, 11, 15, 19 | only with a `dflash` speculative config |
+| [lm-head-capture-and-load](patches/lm-head-capture-and-load.patch) | collects the head's input statistics (`VLLM_LM_HEAD_CAPTURE_DIR`); loads a precomputed int4 head (`VLLM_LM_HEAD_INT4_FILE`) | perplexity 7.463 to 7.403 at the same speed (rows 10 and 14) | off |
+| [dflash2-cost-knobs](patches/dflash2-cost-knobs.patch) | `quantization_config` inside the speculative config, to quantize chosen layers of a drafter | not measured alone; see rows 11 and 15 | off |
+| [hc-fused-sm89](patches/hc-fused-sm89.patch) | fused hyper-connection kernels on sm_89 (`VLLM_QWEN4_HC_FUSED_SM89=1`) | +7% without speculation, +4-9% with MTP-2 ([above](#where-a-step-goes)) | off |
 
-```bash
-docker build -t qwen4-fast:dev .
-IMAGE=qwen4-fast:dev bench/field_report.sh recipes/fast-4bit-head.env
-```
+The "How checked" notes in the patch headers describe the CPU-only checks made when each patch was
+written; some still say the patch has not run on a GPU. The GPU results are the runs listed here. The MTP
+schedule in `multi-user.env` (`num_speculative_tokens_per_batch_size`) is a stock vLLM option, not a patch.
 
-## Licence
+## Licence and credits
 
-Apache-2.0. See [NOTICE](NOTICE) for what comes from HyperQwen and vLLM.
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+- **[HyperQwen](https://github.com/syv-ai/HyperQwen)** (syv-ai, Apache-2.0): the approach as a whole.
+  `bench/prompts_real.jsonl` is copied from it unchanged; `bench/quality.py` is adapted from its
+  `bench/quality_battery.py`; the cohort protocol follows its `bench/run_benchmarks.sh`; the draft
+  vocabulary (`patches/mtp-draft-vocab.patch`, `prepare/build_draft_vocab.py`) follows its patch and script
+  of the same purpose; `prepare/gptq_lm_head.py` follows its `drafter/gptq_utils.py` and
+  `drafter/gptq_lm_head.py`.
+- **[tonyd2wild/Qwen4-35B-A3B-RTX3090](https://github.com/tonyd2wild/Qwen4-35B-A3B-RTX3090)**:
+  `patches/qwen4-dflash2-taps.patch` follows its `patches/qwen4_dflash2_taps.diff`, which its header offers
+  under the Apache License 2.0.
+- **[vLLM](https://github.com/vllm-project/vllm)** (Apache-2.0): every file the patches change.
+- **RadixArk/Qwen4-35B-A3B-Dflash2**: the drafter checkpoint. It is not redistributed here; you download it
+  from Hugging Face under its own terms.
+- **wikitext-2 and GSM8K**: fetched to your machine by `bench/fetch_quality_data.py`, not redistributed.
+
+[stock]: results/stock-fp8-mtp3-ctx32k/bench.txt
+[q01]: results/q01-nospec/bench.txt
+[q03]: results/q03-mtp2/bench.txt
+[q04]: results/q04-mtp3-drafthead-nvfp4/bench.txt
+[q05]: results/q05-mtp2-drafthead-nvfp4/bench.txt
+[r01]: results/r01-ref-fp8-mtp2-drafthead4bit/bench.txt
+[p03]: results/p03-dense4bit-mtp2-drafthead4bit/bench.txt
+[p03b]: results/p03b-dense4bit-longctx/bench.txt
+[p05]: results/p05-dense4bit-experts-mxfp4/bench.txt
+[p06]: results/p06-fast4bit-full/bench.txt
+[field]: results/field-report-rtx6000ada-fast-4bit/bench.txt
+[p10]: results/p10-fast4bit-head-int4/bench.txt
+[p11]: results/p11-head-int4-24gb-budget/bench.txt
+[d01]: results/d01-dflash2-k7/bench.txt
+[d02]: results/d02-dflash2-k7-head-int4/bench.txt
+[e01]: results/e01-nospec-4bit/bench.txt
+[e02]: results/e02-dflash2-4bit-full/bench.txt
+[e03]: results/e03-mtp2-4bit-head-full/bench.txt
+[f01]: results/f01-dflash2-4bit-head-full/bench.txt
+[f04]: results/f04-mtp2-4bit-head-gptq/bench.txt
+[g01]: results/g01-nospec-head-gptq-c64/bench.txt
+[g02]: results/g02-mtp2-head-gptq-c64/bench.txt
+[g03]: results/g03-mtp1-head-gptq-c64/bench.txt
+[h01]: results/h01-hc-fused-coldbench.txt
+[h03]: results/h03-dflash2-draft4bit-head-gptq/bench.txt
+[i01]: results/i01-nospec-hcfused/bench.txt
+[i02]: results/i02-mtp2-hcfused/bench.txt
+[i03]: results/i03-dflash2-all-full/bench.txt
+[i04]: results/i04-mtp-schedule-all-full/bench.txt
+[j01]: results/j01-24gb-patched-image/bench.txt

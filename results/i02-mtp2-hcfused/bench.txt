@@ -1,0 +1,9 @@
+# i02-mtp2-hcfused  2026-12-04T14:38:47Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 14:38:47 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 i02-mtp2-hcfused pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=291.8 tok/s | decode(C/meanTPOT)=296.5 | per-stream 274.3-333.2 | tok/step=2.20 | meanTTFT=40 ms | tokens=7680 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 14:39:13 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 i02-mtp2-hcfused
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=271.6 tok/s | decode(C/meanTPOT)=275.5 | per-stream 249.9-311.1 | tok/step=2.06 | meanTTFT=38 ms | tokens=7907 finish=length,stop count=usage
+# 2026-12-04 14:39:43 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 i02-mtp2-hcfused
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=288.6 tok/s | decode(C/meanTPOT)=292.6 | per-stream 264.8-338.9 | tok/step=2.19 | meanTTFT=38 ms | tokens=7944 finish=length,stop count=usage

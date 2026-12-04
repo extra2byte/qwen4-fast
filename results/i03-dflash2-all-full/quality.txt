@@ -1,0 +1,3 @@
+PPL en=11.572 code=4.776 all=7.3939 (22628 tokens)
+GSM8K 98.5% of 200 (mean 190 tokens)
+wrote results/i03-dflash2-all-full/quality_i03-dflash2-all-full.json in 24s

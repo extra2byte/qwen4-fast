@@ -1,0 +1,3 @@
+PPL en=11.566 code=4.795 all=7.4073 (22628 tokens)
+GSM8K 97.0% of 200 (mean 186 tokens)
+wrote results/i04-mtp-schedule-all-full/quality_i04-mtp-schedule-all-full.json in 26s

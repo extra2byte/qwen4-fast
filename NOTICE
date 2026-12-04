@@ -1,12 +1,34 @@
 qwen4-fast
 Apache License 2.0
 
-This project ports the approach of HyperQwen (https://github.com/syv-ai/HyperQwen, Apache-2.0) to
-Qwen4-35B-A3B. bench/prompts_real.jsonl is copied from it unchanged; bench/quality.py adapts its bench/quality_battery.py;
-the cohort protocol follows its bench/run_benchmarks.sh. This project is not affiliated with syv-ai.
+This is an independent project. It is not affiliated with syv-ai, the vLLM project or Alibaba.
 
-patches/ modifies vLLM (https://github.com/vllm-project/vllm, Apache-2.0); each patch is offered under
-the same licence.
+HyperQwen (https://github.com/syv-ai/HyperQwen, syv-ai, Apache-2.0)
+  This project ports HyperQwen's approach to Qwen4-35B-A3B.
+  - bench/prompts_real.jsonl is copied from HyperQwen unchanged.
+  - bench/quality.py is adapted from its bench/quality_battery.py.
+  - The cohort protocol (bench/q4bench.py, scripts/run_experiment.sh) follows its bench/run_benchmarks.sh.
+  - The draft vocabulary for the MTP drafter (patches/mtp-draft-vocab.patch, prepare/build_draft_vocab.py)
+    follows the idea and method of its patches/qwen3_5-mtp-draft-vocab.patch and
+    prepare/build_draft_vocab.py. The code here is written for Qwen4. The results/p04-* runs used an id
+    list derived from HyperQwen's count; that list is not part of this repository.
+  - prepare/gptq_lm_head.py follows the algorithm of its drafter/gptq_utils.py and drafter/gptq_lm_head.py.
 
-patches/qwen4-dflash2-taps.patch follows the Qwen4 DFlash2 taps diff published by tonyd2wild
-(https://github.com/tonyd2wild/Qwen4-35B-A3B-RTX3090, Apache-2.0).
+vLLM (https://github.com/vllm-project/vllm, Apache-2.0)
+  Every file changed by the patches in patches/ is part of vLLM. Each patch is offered under the same
+  licence.
+
+tonyd2wild/Qwen4-35B-A3B-RTX3090 (https://github.com/tonyd2wild/Qwen4-35B-A3B-RTX3090)
+  patches/qwen4-dflash2-taps.patch follows that repository's patches/qwen4_dflash2_taps.diff (where the
+  hidden states are tapped, and the line that allows the "dflash" method for Qwen4). The header of that
+  diff states that it is offered under the Apache License, Version 2.0, the licence of the vLLM files it
+  modifies.
+
+Not redistributed here; downloaded by the user
+  - Qwen/Qwen4-35B-A3B-FP8, the model checkpoint.
+  - RadixArk/Qwen4-35B-A3B-Dflash2, the DFlash2 drafter checkpoint used by recipes/single-user.env.
+  - The wikitext-2 and GSM8K test data used by the quality battery (bench/fetch_quality_data.py).
+  Each comes under its own terms.
+
+calib/lm_head_hessian-340k.safetensors was produced by this project: the second moment (2,048 x 2,048) of
+339,968 inputs to the output layer, collected while Qwen4-35B-A3B generated text.

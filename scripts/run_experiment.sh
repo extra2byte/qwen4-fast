@@ -28,7 +28,7 @@ mkdir -p "$OUT"
   for v in IMAGE MODEL SPEC MTP_K KV_DTYPE INDEXER_KV_DTYPE MAX_LEN GPU_UTIL RUST_FRONTEND QUANT_CONFIG VLLM_TREE EXTRA_ARGS EXTRA_ENV EXTRA_DOCKER; do
     echo "$v=${!v-<default>}"
   done
-} > "$OUT/env.txt"
+} | sed -E -e 's#^VLLM_TREE=[^<].*#VLLM_TREE=patched tree (patches/series)#' -e 's#-v [^ ]*/([A-Za-z0-9_.-]+):/#-v <host>/\1:/#g' -e "s#$HOME#~#g" > "$OUT/env.txt"   # no machine paths in published results
 
 # REUSE=1 measures a server that is already up instead of starting one.
 if [ "${REUSE:-0}" = 1 ] && curl -sf -m 5 "$URL/health" >/dev/null 2>&1; then

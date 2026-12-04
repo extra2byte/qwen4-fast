@@ -7,3 +7,5 @@ models/
 results/*.run.log
 local.env
 field-reports/
+cache/
+traces/

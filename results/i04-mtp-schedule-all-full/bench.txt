@@ -1,0 +1,28 @@
+# i04-mtp-schedule-all-full  2026-12-04T14:50:05Z
+# pass 1 (discard: includes compilation)
+# 2026-12-04 14:50:05 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 i04-mtp-schedule-all-full pass1
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=270.1 tok/s | decode(C/meanTPOT)=274.2 | per-stream 241.1-323.1 | tok/step=2.04 | meanTTFT=40 ms | tokens=7938 finish=length,stop count=usage
+# 2026-12-04 14:50:35 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 i04-mtp-schedule-all-full pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=291.1 tok/s | decode(C/meanTPOT)=296.2 | per-stream 264.8-328.5 | tok/step=2.20 | meanTTFT=38 ms | tokens=7689 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 14:51:01 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 i04-mtp-schedule-all-full
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=258.6 tok/s | decode(C/meanTPOT)=262.6 | per-stream 227.1-304.2 | tok/step=2.04 | meanTTFT=53 ms | tokens=7902 finish=length,stop count=usage
+# 2026-12-04 14:51:32 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 i04-mtp-schedule-all-full
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=280.3 tok/s | decode(C/meanTPOT)=285.4 | per-stream 241.8-333.3 | tok/step=2.22 | meanTTFT=43 ms | tokens=7850 finish=length,stop count=usage
+# 2026-12-04 14:52:00 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 i04-mtp-schedule-all-full
+ROW C2 T=default thinking=default max_tokens=1024 | e2e=431.1 tok/s | decode(C/meanTPOT)=448.9 | per-stream 191.3-252.5 | tok/step=2.03 | meanTTFT=52 ms | tokens=7900 finish=length,stop count=usage
+# 2026-12-04 14:52:18 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 i04-mtp-schedule-all-full
+ROW C4 T=default thinking=default max_tokens=1024 | e2e=625.6 tok/s | decode(C/meanTPOT)=686.6 | per-stream 145.3-194.8 | tok/step=2.03 | meanTTFT=66 ms | tokens=7934 finish=length,stop count=usage
+# 2026-12-04 14:52:31 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 i04-mtp-schedule-all-full
+ROW C8 T=default thinking=default max_tokens=1024 | e2e=803.8 tok/s | decode(C/meanTPOT)=1038.2 | per-stream 119.0-148.8 | tok/step=2.09 | meanTTFT=1244 ms | tokens=7911 finish=length,stop count=usage
+# 2026-12-04 14:52:41 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=16 i04-mtp-schedule-all-full
+ROW C16 T=default thinking=default max_tokens=1024 | e2e=1280.6 tok/s | decode(C/meanTPOT)=1483.4 | per-stream 84.8-105.7 | tok/step=2.04 | meanTTFT=200 ms | tokens=15722 finish=length,stop count=usage
+# 2026-12-04 14:52:53 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=32 i04-mtp-schedule-all-full
+ROW C32 T=default thinking=default max_tokens=1024 | e2e=1864.9 tok/s | decode(C/meanTPOT)=2089.2 | per-stream 62.1-70.0 | tok/step=1.71 | meanTTFT=312 ms | tokens=31403 finish=length,stop count=usage
+# 2026-12-04 14:53:10 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=64 i04-mtp-schedule-all-full
+ROW C64 T=default thinking=default max_tokens=1024 | e2e=2263.6 tok/s | decode(C/meanTPOT)=2773.2 | per-stream 40.5-81.8 | tok/step=1.71 | meanTTFT=792 ms | tokens=63228 finish=length,stop count=usage
+# pass 3 (repeat of C1, to show the spread)
+# 2026-12-04 14:53:38 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 i04-mtp-schedule-all-full pass3
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=266.5 tok/s | decode(C/meanTPOT)=270.2 | per-stream 232.1-301.8 | tok/step=2.03 | meanTTFT=40 ms | tokens=7885 finish=length,stop count=usage
+# 2026-12-04 14:54:08 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 i04-mtp-schedule-all-full pass3
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=287.1 tok/s | decode(C/meanTPOT)=291.0 | per-stream 247.6-328.1 | tok/step=2.18 | meanTTFT=37 ms | tokens=7762 finish=length,stop count=usage

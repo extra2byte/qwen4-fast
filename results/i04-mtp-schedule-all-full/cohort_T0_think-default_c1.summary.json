@@ -1,0 +1,29 @@
+{
+ "label": "i04-mtp-schedule-all-full",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "url_path": "/v1/chat/completions",
+ "temperature": "0",
+ "thinking": "default",
+ "max_tokens": 1024,
+ "time": "2026-12-04T14:52:00+0000",
+ "c": 1,
+ "n": 8,
+ "wall_s": 28.00448438990861,
+ "tokens": 7850,
+ "e2e_tps": 280.3122489492697,
+ "mean_tpot_ms": 3.503912787630938,
+ "median_tpot_ms": 3.3357566421012144,
+ "decode_tps": 285.3952311627365,
+ "stream_tps_min": 241.75667971823427,
+ "stream_tps_max": 333.2795090938967,
+ "mean_ttft_ms": 42.9380068089813,
+ "tok_per_step": 2.2150112866817153,
+ "draft_accept_rate": 0.6075056433408578,
+ "finish": [
+  "length",
+  "stop"
+ ],
+ "counted": [
+  "usage"
+ ]
+}

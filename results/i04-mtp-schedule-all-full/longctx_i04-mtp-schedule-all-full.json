@@ -1,0 +1,154 @@
+{
+ "tag": "i04-mtp-schedule-all-full",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "chars": 80000,
+ "needle": {
+  "correct": 15,
+  "refused": 0,
+  "n": 15,
+  "prompt_tokens": 19825,
+  "rows": [
+   {
+    "depth": 0.1,
+    "seed": 0,
+    "ok": true,
+    "key": "1533-OMEGA-8906",
+    "answer": "1533-OMEGA-8906",
+    "refused": false,
+    "prompt_tokens": 19387
+   },
+   {
+    "depth": 0.1,
+    "seed": 1,
+    "ok": true,
+    "key": "5046-SIGMA-2362",
+    "answer": "5046-SIGMA-2362",
+    "refused": false,
+    "prompt_tokens": 18435
+   },
+   {
+    "depth": 0.1,
+    "seed": 2,
+    "ok": true,
+    "key": "3279-OMEGA-8439",
+    "answer": "3279-OMEGA-8439",
+    "refused": false,
+    "prompt_tokens": 18612
+   },
+   {
+    "depth": 0.3,
+    "seed": 0,
+    "ok": true,
+    "key": "9832-KAPPA-1492",
+    "answer": "9832-KAPPA-1492",
+    "refused": false,
+    "prompt_tokens": 18929
+   },
+   {
+    "depth": 0.3,
+    "seed": 1,
+    "ok": true,
+    "key": "1908-OMEGA-3571",
+    "answer": "1908-OMEGA-3571",
+    "refused": false,
+    "prompt_tokens": 17907
+   },
+   {
+    "depth": 0.3,
+    "seed": 2,
+    "ok": true,
+    "key": "5681-OMEGA-7095",
+    "answer": "5681-OMEGA-7095",
+    "refused": false,
+    "prompt_tokens": 19659
+   },
+   {
+    "depth": 0.5,
+    "seed": 0,
+    "ok": true,
+    "key": "9151-KAPPA-6965",
+    "answer": "9151-KAPPA-6965",
+    "refused": false,
+    "prompt_tokens": 18507
+   },
+   {
+    "depth": 0.5,
+    "seed": 1,
+    "ok": true,
+    "key": "6275-SIGMA-7860",
+    "answer": "6275-SIGMA-7860",
+    "refused": false,
+    "prompt_tokens": 18591
+   },
+   {
+    "depth": 0.5,
+    "seed": 2,
+    "ok": true,
+    "key": "6479-DELTA-7200",
+    "answer": "6479-DELTA-7200",
+    "refused": false,
+    "prompt_tokens": 18600
+   },
+   {
+    "depth": 0.7,
+    "seed": 0,
+    "ok": true,
+    "key": "2940-KAPPA-8527",
+    "answer": "2940-KAPPA-8527",
+    "refused": false,
+    "prompt_tokens": 18606
+   },
+   {
+    "depth": 0.7,
+    "seed": 1,
+    "ok": true,
+    "key": "6693-ALPHA-8858",
+    "answer": "6693-ALPHA-8858",
+    "refused": false,
+    "prompt_tokens": 19790
+   },
+   {
+    "depth": 0.7,
+    "seed": 2,
+    "ok": true,
+    "key": "7399-ALPHA-2232",
+    "answer": "7399-ALPHA-2232",
+    "refused": false,
+    "prompt_tokens": 19825
+   },
+   {
+    "depth": 0.9,
+    "seed": 0,
+    "ok": true,
+    "key": "4336-ALPHA-8881",
+    "answer": "4336-ALPHA-8881",
+    "refused": false,
+    "prompt_tokens": 17895
+   },
+   {
+    "depth": 0.9,
+    "seed": 1,
+    "ok": true,
+    "key": "8420-DELTA-7430",
+    "answer": "8420-DELTA-7430",
+    "refused": false,
+    "prompt_tokens": 18257
+   },
+   {
+    "depth": 0.9,
+    "seed": 2,
+    "ok": true,
+    "key": "5088-SIGMA-6921",
+    "answer": "5088-SIGMA-6921",
+    "refused": false,
+    "prompt_tokens": 18973
+   }
+  ]
+ },
+ "long_ppl": {
+  "ppl": 5.074566206845449,
+  "tokens": 22462,
+  "skipped_per_window": 2048
+ },
+ "seconds": 31.50728846900165
+}

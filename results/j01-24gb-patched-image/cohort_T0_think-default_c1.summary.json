@@ -1,0 +1,29 @@
+{
+ "label": "j01-24gb-patched-image",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "url_path": "/v1/chat/completions",
+ "temperature": "0",
+ "thinking": "default",
+ "max_tokens": 1024,
+ "time": "2026-12-04T15:00:44+0000",
+ "c": 1,
+ "n": 8,
+ "wall_s": 27.196443111635745,
+ "tokens": 7876,
+ "e2e_tps": 289.59669349667007,
+ "mean_tpot_ms": 3.3576854467842576,
+ "median_tpot_ms": 3.2662908457408957,
+ "decode_tps": 297.8242053488739,
+ "stream_tps_min": 258.83213347844895,
+ "stream_tps_max": 330.8190369529828,
+ "mean_ttft_ms": 83.48475326783955,
+ "tok_per_step": 2.216840326668544,
+ "draft_accept_rate": 0.6084201633342721,
+ "finish": [
+  "length",
+  "stop"
+ ],
+ "counted": [
+  "usage"
+ ]
+}

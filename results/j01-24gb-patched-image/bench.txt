@@ -1,0 +1,9 @@
+# j01-24gb-patched-image  2026-12-04T14:59:17Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 14:59:17 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 j01-24gb-patched-image pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=274.5 tok/s | decode(C/meanTPOT)=299.4 | per-stream 253.1-336.7 | tok/step=2.22 | meanTTFT=309 ms | tokens=8133 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 14:59:47 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 j01-24gb-patched-image
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=267.0 tok/s | decode(C/meanTPOT)=274.7 | per-stream 240.6-322.5 | tok/step=2.04 | meanTTFT=89 ms | tokens=7935 finish=length,stop count=usage
+# 2026-12-04 15:00:17 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 j01-24gb-patched-image
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=289.6 tok/s | decode(C/meanTPOT)=297.8 | per-stream 258.8-330.8 | tok/step=2.22 | meanTTFT=83 ms | tokens=7876 finish=length,stop count=usage

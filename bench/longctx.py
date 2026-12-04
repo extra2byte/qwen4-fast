@@ -54,19 +54,24 @@ def run_needle(url, model, text, chars):
     def one(c):
         depth, seed = c
         key, q = needle_case(text, chars, depth, 1000 * seed + int(depth * 100))
+        t0 = time.perf_counter()
         r = post(url, "/v1/chat/completions", {"model": model, "messages": [{"role": "user", "content": q}],
                                                "max_tokens": 64, "temperature": 0,
                                                "chat_template_kwargs": {"enable_thinking": False}})
+        took = time.perf_counter() - t0
         ans = r["choices"][0]["message"]["content"] or ""
         # A reply without the key is a miss only if the model did not see the line: a refusal that
         # mentions the note is counted separately, so the score measures retrieval.
         return {"depth": depth, "seed": seed, "ok": key in ans, "key": key, "answer": ans[:120],
                 "refused": key not in ans and bool(re.search(r"editor|catalogue|note", ans, re.I)),
-                "prompt_tokens": r["usage"]["prompt_tokens"]}
+                "prompt_tokens": r["usage"]["prompt_tokens"], "seconds": round(took, 2)}
 
     with ThreadPoolExecutor(1) as ex:
         rows = list(ex.map(one, cases))
+    # Each case is a different haystack, so every request is a cold read: tokens / seconds is the read rate
+    # (it includes the few answer tokens).
     return {"correct": sum(r["ok"] for r in rows), "refused": sum(r["refused"] for r in rows), "n": len(rows),
+            "read_tok_per_s": round(sum(r["prompt_tokens"] for r in rows) / sum(r["seconds"] for r in rows)),
             "prompt_tokens": sorted({r["prompt_tokens"] for r in rows})[-1], "rows": rows}
 
 
@@ -92,19 +97,25 @@ def main():
     ap.add_argument("--url", default=os.environ.get("Q4_URL", "http://127.0.0.1:18040"))
     ap.add_argument("--chars", type=int, default=80000, help="haystack size in characters (about 4 per token)")
     ap.add_argument("--ppl-chars", type=int, default=40000)
+    ap.add_argument("--hay", default="", help="text file for the haystack (default: the wikitext-2 test sample)")
+    ap.add_argument("--needle-only", action="store_true")
     ap.add_argument("--out", default=os.path.join(HERE, "results"))
     a = ap.parse_args()
     q = os.environ.get("QUALITY_DATA", os.path.join(HERE, "quality-data"))
-    text = re.sub(r"\s*\n\s*", " ", open(os.path.join(q, "wikitext2_test_head.txt"), encoding="utf-8").read())
+    text = re.sub(r"\s*\n\s*", " ", open(a.hay or os.path.join(q, "wikitext2_test_head.txt"), encoding="utf-8").read())
+    if len(text) < a.chars + 1000:
+        raise SystemExit(f"haystack text has {len(text)} characters, need more than {a.chars}: pass a larger --hay file")
     key = os.environ.get("OPENAI_API_KEY") or "EMPTY"
     req = urllib.request.Request(a.url + "/v1/models", headers={"Authorization": "Bearer " + key})
     model = json.load(urllib.request.urlopen(req, timeout=30))["data"][0]["id"]
     t0 = time.perf_counter()
     res = {"tag": a.tag, "model": model, "chars": a.chars}
     res["needle"] = run_needle(a.url, model, text, a.chars)
-    print(f"NEEDLE {res['needle']['correct']}/{res['needle']['n']} (refused {res['needle']['refused']}) at ~{res['needle']['prompt_tokens']} prompt tokens", flush=True)
-    res["long_ppl"] = run_long_ppl(a.url, model, text, a.ppl_chars)
-    print(f"LONG-PPL {res['long_ppl']['ppl']:.4f} over {res['long_ppl']['tokens']} tokens past position 2,048", flush=True)
+    print(f"NEEDLE {res['needle']['correct']}/{res['needle']['n']} (refused {res['needle']['refused']}) at ~{res['needle']['prompt_tokens']} prompt tokens, "
+          f"read at {res['needle']['read_tok_per_s']} tok/s", flush=True)
+    if not a.needle_only:
+        res["long_ppl"] = run_long_ppl(a.url, model, text, a.ppl_chars)
+        print(f"LONG-PPL {res['long_ppl']['ppl']:.4f} over {res['long_ppl']['tokens']} tokens past position 2,048", flush=True)
     res["seconds"] = time.perf_counter() - t0
     os.makedirs(a.out, exist_ok=True)
     json.dump(res, open(os.path.join(a.out, f"longctx_{a.tag}.json"), "w"), indent=1)
