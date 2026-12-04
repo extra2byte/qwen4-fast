@@ -1,0 +1,24 @@
+== f01-dflash2-4bit-head-full 13:40:09
+   exit 0 ROW C1 T=0 thinking=default max_tokens=1024 | e2e=291.6 tok/s | decode(C/meanTPOT)=295.1 | per-stream 199 ROW C1 T=default thinking=default max_tokens=1024 | e2e=282.7 tok/s | decode(C/meanTPOT)=290.0 | per-stre ROW C1 T=0 thinking=default max_tokens=1024 | e2e=321.5 tok/s | decode(C/meanTPOT)=326.4 | per-stream 266 ROW C2 T=default thinking=default max_tokens=1024 | e2e=433.8 tok/s | decode(C/meanTPOT)=447.5 | per-stre ROW C4 T=default thinking=default max_tokens=1024 | e2e=595.1 tok/s | decode(C/meanTPOT)=696.8 | per-stre ROW C8 T=default thinking=default max_tokens=1024 | e2e=782.5 tok/s | decode(C/meanTPOT)=1006.5 | per-str ROW C1 T=default thinking=default max_tokens=1024 | e2e=284.4 tok/s | decode(C/meanTPOT)=289.1 | per-stre ROW C1 T=0 thinking=default max_tokens=1024 | e2e=311.5 tok/s | decode(C/meanTPOT)=318.2 | per-stream 253 PPL en=11.654 code=4.819 all=7.4535 (22628 tokens) GSM8K 97.5% of 200 (mean 187 tokens) NEEDLE 15/15 (refused 0) at ~19825 prompt tokens LONG-PPL 5.1086 over 22462 tokens past position 2,048 
+== capture 13:47:23
+(EngineCore pid=168) INFO 12-04 13:53:57 [lm_head_calibration.py:126] lm_head capture: H over 335872 hidden states in /calib/hessian/lm_head_hessian-20261204T134747-168.safetensors
+(EngineCore pid=168) INFO 12-04 13:54:01 [lm_head_calibration.py:126] lm_head capture: H over 339968 hidden states in /calib/hessian/lm_head_hessian-20261204T134747-168.safetensors
+(EngineCore pid=168) INFO 12-04 13:54:01 [lm_head_calibration.py:126] lm_head capture: H over 339968 hidden states in /calib/hessian/lm_head_hessian-20261204T134747-168.safetensors
+== gptq 13:54:12
+   gptq exit 0
+  rows 196608/248320  6s
+  rows 212992/248320  6s
+  rows 229376/248320  7s
+  rows 245760/248320  7s
+  rows 248320/248320  8s
+error relative to the unquantized head (lower is better):
+         frobenius H-weighted_calibration
+  rtn      0.08278              3.900e-03
+  gptq     0.09213              2.404e-03
+  GPTQ / RTN weighted_calibration: 0.617
+wrote /calib/lm_head_int4_gptq.safetensors: weight_packed torch.int32 (248320, 256), weight_scale torch.bfloat16 (248320, 64), weight_zero_point torch.int32 (31040, 64)
+serve with VLLM_LM_HEAD_INT4_FILE=/calib/lm_head_int4_gptq.safetensors and the int4_per_group_32_asym lm_head target
+== f04-mtp2-4bit-head-gptq 13:54:22
+   exit 0 ROW C1 T=0 thinking=default max_tokens=1024 | e2e=282.3 tok/s | decode(C/meanTPOT)=286.9 | per-stream 256 ROW C1 T=default thinking=default max_tokens=1024 | e2e=261.5 tok/s | decode(C/meanTPOT)=265.5 | per-stre ROW C1 T=0 thinking=default max_tokens=1024 | e2e=272.5 tok/s | decode(C/meanTPOT)=277.0 | per-stream 244 PPL en=11.574 code=4.787 all=7.4029 (22628 tokens) GSM8K 99.0% of 200 (mean 184 tokens) NEEDLE 15/15 (refused 0) at ~19825 prompt tokens LONG-PPL 5.0624 over 22462 tokens past position 2,048 
+Loaded the 248320 x 2048 int4 lm_head from /calib/lm_head_int4_gptq.safetensors instead of quantizing it (relative error 0.0928 over the first 2560 rows).
+queue F done 13:59:54

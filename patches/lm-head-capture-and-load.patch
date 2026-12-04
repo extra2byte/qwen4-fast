@@ -106,7 +106,7 @@ index 8d690a7..64da7fa 100644
          return quantize_int4_to_mp_layout(weight, self.group_size)
 diff --git a/vllm/model_executor/layers/quantization/online/lm_head_calibration.py b/vllm/model_executor/layers/quantization/online/lm_head_calibration.py
 new file mode 100644
-index 0000000..174a590
+index 0000000..61b40b5
 --- /dev/null
 +++ b/vllm/model_executor/layers/quantization/online/lm_head_calibration.py
 @@ -0,0 +1,260 @@
@@ -357,12 +357,12 @@ index 0000000..174a590
 +    if not error < _MAX_RELATIVE_ERROR:
 +        raise ValueError(
 +            f"{where}: the file does not dequantize to this lm_head (relative "
-+            f"error {error:.3f} over the first {rows} rows, expected below "
++            f"error {error:.3f} checked over all rows, expected below "
 +            f"{_MAX_RELATIVE_ERROR}). It was quantized from another checkpoint."
 +        )
 +    logger.info(
 +        "Loaded the %d x %d int4 lm_head from %s instead of quantizing it "
-+        "(relative error %.4f over the first %d rows).",
++        "(relative error %.4f checked over all %d rows).",
 +        n,
 +        k,
 +        path,

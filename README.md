@@ -22,8 +22,10 @@ tokens, thinking on, second pass after a restart ([bench/q4bench.py](bench/q4ben
 | + 4-bit dense trunk at load time (one flag) | 207 tok/s | 223 tok/s | 2.03 / 2.20 | 98.0% | 7.273 |
 | + 4-bit routed experts at load time (`recipes/fast-4bit.env`) | **229-241 tok/s** | **246-257 tok/s** | 2.0-2.1 / 2.1-2.2 | 98.5% | 7.345 |
 | + int4 target `lm_head` (`recipes/fast-4bit-head.env`, needs two patches) | **255-265 tok/s** | **277-280 tok/s** | 2.0-2.1 / 2.2 | 97.5% | 7.463 |
+| same, head calibrated with GPTQ (`prepare/gptq_lm_head.py`) | 265 tok/s | 277-287 tok/s | 2.0-2.1 / 2.2 | 99.0% | 7.403 |
 | 4-bit, no speculation (reference) | 157 tok/s | 160 tok/s | 1 | | |
 | 4-bit + DFlash2 drafter, BF16 head (needs `qwen4-dflash2-taps.patch`) | 249-256 tok/s | 265-285 tok/s | 2.8-2.9 / 3.0-3.1 | | |
+| 4-bit + DFlash2 + int4 head (round-to-nearest) | **289-290 tok/s** | **318-326 tok/s** | 2.7-2.8 / 3.0-3.1 | 97.5% | 7.454 |
 
 All rows: 32k context, single stream. The rows below the stock recipe are screening runs (one kept pass
 after one discarded pass); run-to-run spread is about 2%, so differences under 5% are not established.
@@ -35,9 +37,10 @@ configuration started twice diverges as early (`bench/compare_outputs.py`,
 here is called lossless or bit-exact.
 
 DFlash2 depends on the prompt far more than MTP does (greedy, one pass): 446 tok/s on the maths prompt,
-300-350 on code, JSON and a summary that quotes its input, 225-260 on prose. With the int4 head on top it
-read 300 / 318 tok/s in one screening pass; the full protocol and the quality battery for that
-combination are running. At 8 concurrent streams DFlash2 is behind MTP-2 (743 against 903 tok/s).
+300-350 on code, JSON and a summary that quotes its input, 225-260 on prose. The quality battery run with DFlash2 on gives the same numbers as
+with MTP-2 on the same weights (GSM8K 97.5%, needle 15/15, PPL 7.454 against 7.463), which is the check that
+its 8-position rollback works. At 8 concurrent streams DFlash2 is behind MTP-2 (783 against 903 tok/s):
+DFlash2 is the single-user setting, MTP-2 the multi-user one.
 
 The trunk row is this flag on the stock image, with the Gated DeltaNet and attention projections
 quantized to NVFP4 weights at load time and run through Marlin:
@@ -78,6 +81,7 @@ Quality of the three weight sets, same battery ([bench/quality.py](bench/quality
 | + 4-bit dense trunk | 7.266 - 7.273 (+1.0%) | 4.990 (+1.5%) | 14/15 | 98.0% |
 | + 4-bit experts | 7.345 (+2.1%) | 5.049 (+2.7%) | 15/15 | 98.5% |
 | + int4 `lm_head` | 7.463 (+3.7%) | 5.115 (+4.0%) | 15/15 | 97.5% |
+| + int4 `lm_head`, GPTQ on 340k of the model's own hidden states | 7.403 (+2.9%) | 5.062 (+3.0%) | 15/15 | 99.0% |
 
 GSM8K moved by 1.5 points between two runs of the same weights, so it only says "not broken". The one
 needle miss was a refusal, not a retrieval failure: the model quoted the planted line and declined to

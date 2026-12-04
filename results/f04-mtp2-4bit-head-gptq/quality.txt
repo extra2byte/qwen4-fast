@@ -1,0 +1,3 @@
+PPL en=11.574 code=4.787 all=7.4029 (22628 tokens)
+GSM8K 99.0% of 200 (mean 184 tokens)
+wrote results/f04-mtp2-4bit-head-gptq/quality_f04-mtp2-4bit-head-gptq.json in 26s

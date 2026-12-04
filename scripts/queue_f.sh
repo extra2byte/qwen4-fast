@@ -4,7 +4,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(dirname "$HERE")"
 export VLLM_TREE=${VLLM_TREE:?} MODEL=Qwen4-35B-A3B-FP8 MAX_LEN=32768
-CALIB=${CALIB:-/data/hyperqwen/qwen4/calib}; MODELS=$(grep ^MODELS_DIR= "$REPO/local.env" | cut -d= -f2)
+CALIB=${CALIB:?}; MODELS=$(grep ^MODELS_DIR= "$REPO/local.env" | cut -d= -f2)
 Q4='"re:.*\\.linear_attn\\.(in_proj_qkvz|in_proj_qkv|in_proj_z|out_proj)$": "nvfp4_weight_only", "re:.*\\.self_attn\\.(qkv_proj|q_proj|k_proj|v_proj|o_proj)$": "nvfp4_weight_only", "re:.*\\.self_attn\\.indexer\\.index_qk_proj$": "nvfp4_weight_only", "re:.*\\.mlp\\.experts.*": {"weight": "mxfp4", "activation": null}'
 HEAD=', "re:.*lm_head$": {"weight": "int4_per_group_32_asym"}'
 DF='{"method":"dflash","model":"/models/Qwen4-35B-A3B-Dflash2","num_speculative_tokens":7,"kv_cache_dtype":"bfloat16","rejection_sample_method":"block","draft_sample_method":"probabilistic"}'

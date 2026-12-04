@@ -1,0 +1,3 @@
+PPL en=11.654 code=4.819 all=7.4535 (22628 tokens)
+GSM8K 97.5% of 200 (mean 187 tokens)
+wrote results/f01-dflash2-4bit-head-full/quality_f01-dflash2-4bit-head-full.json in 23s

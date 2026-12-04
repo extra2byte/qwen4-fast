@@ -1,0 +1,29 @@
+H from /calib/hessian:
+  /calib/hessian/lm_head_hessian-20261204T134747-168.safetensors: 339968 rows
+  total 339968 rows, 2048 channels
+lm_head.weight: (248320, 2048) torch.bfloat16; gptq on cuda
+  rows 16384/248320  1s
+  rows 32768/248320  1s
+  rows 49152/248320  2s
+  rows 65536/248320  2s
+  rows 81920/248320  3s
+  rows 98304/248320  3s
+  rows 114688/248320  3s
+  rows 131072/248320  4s
+  rows 147456/248320  4s
+  rows 163840/248320  5s
+  rows 180224/248320  5s
+  rows 196608/248320  6s
+  rows 212992/248320  6s
+  rows 229376/248320  7s
+  rows 245760/248320  7s
+  rows 248320/248320  8s
+
+error relative to the unquantized head (lower is better):
+         frobenius H-weighted_calibration
+  rtn      0.08278              3.900e-03
+  gptq     0.09213              2.404e-03
+  GPTQ / RTN weighted_calibration: 0.617
+
+wrote /calib/lm_head_int4_gptq.safetensors: weight_packed torch.int32 (248320, 256), weight_scale torch.bfloat16 (248320, 64), weight_zero_point torch.int32 (31040, 64)
+serve with VLLM_LM_HEAD_INT4_FILE=/calib/lm_head_int4_gptq.safetensors and the int4_per_group_32_asym lm_head target

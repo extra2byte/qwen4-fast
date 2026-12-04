@@ -1,0 +1,9 @@
+# f04-mtp2-4bit-head-gptq  2026-12-04T13:57:26Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 13:57:26 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 f04-mtp2-4bit-head-gptq pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=282.3 tok/s | decode(C/meanTPOT)=286.9 | per-stream 256.1-318.6 | tok/step=2.23 | meanTTFT=44 ms | tokens=7861 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 13:57:54 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 f04-mtp2-4bit-head-gptq
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=261.5 tok/s | decode(C/meanTPOT)=265.5 | per-stream 237.6-297.7 | tok/step=2.08 | meanTTFT=37 ms | tokens=7772 finish=length,stop count=usage
+# 2026-12-04 13:58:23 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 f04-mtp2-4bit-head-gptq
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=272.5 tok/s | decode(C/meanTPOT)=277.0 | per-stream 244.8-305.1 | tok/step=2.16 | meanTTFT=38 ms | tokens=7689 finish=length,stop count=usage
