@@ -8,9 +8,10 @@ than that the indexer selects everything, so bench/quality.py (windows of ~300 t
 damaged indexer, a damaged KV cache dtype or a quantized attention projection that only fails when
 selection matters. Two measurements on contexts well past 2,048 tokens:
 
-1. Needle: a passkey sentence is placed at 10%, 30%, 50%, 70% and 90% of a wikitext haystack of --chars
+1. Needle: an editor's note with a catalogue number is placed at 10%, 30%, 50%, 70% and 90% of a wikitext haystack of --chars
    characters (about a quarter as many tokens), three different keys per depth, and the model is asked
-   for it. Greedy, thinking off. Score: exact matches out of 15.
+   for it. Greedy, thinking off. Score: exact matches out of 15; a reply that mentions the note but
+   withholds the number is reported as refused, not as a retrieval miss.
 2. Long-window perplexity: prompt_logprobs over three windows of --ppl-chars characters, counting only
    the tokens after the first 2,048 so every scored token was predicted through block selection.
 """
@@ -41,8 +42,9 @@ def needle_case(text, chars, depth, seed):
     start = rnd.randrange(0, max(1, len(text) - chars))
     hay = text[start:start + chars]
     cut = hay.rfind(". ", 0, int(len(hay) * depth)) + 2
-    doc = hay[:cut] + f"The secret passkey for the archive is {key}. " + hay[cut:]
-    q = doc + "\n\nWhat is the secret passkey for the archive? Answer with the passkey only."
+    doc = hay[:cut] + f"(Editor's note: the catalogue number of this passage is {key}.) " + hay[cut:]
+    q = ("I am indexing the document below. Somewhere in it an editor's note gives a catalogue number. "
+         "Read the document and reply with that catalogue number only.\n\n" + doc)
     return key, q
 
 
@@ -56,12 +58,15 @@ def run_needle(url, model, text, chars):
                                                "max_tokens": 64, "temperature": 0,
                                                "chat_template_kwargs": {"enable_thinking": False}})
         ans = r["choices"][0]["message"]["content"] or ""
+        # A reply without the key is a miss only if the model did not see the line: a refusal that
+        # mentions the note is counted separately, so the score measures retrieval.
         return {"depth": depth, "seed": seed, "ok": key in ans, "key": key, "answer": ans[:120],
+                "refused": key not in ans and bool(re.search(r"editor|catalogue|note", ans, re.I)),
                 "prompt_tokens": r["usage"]["prompt_tokens"]}
 
     with ThreadPoolExecutor(1) as ex:
         rows = list(ex.map(one, cases))
-    return {"correct": sum(r["ok"] for r in rows), "n": len(rows),
+    return {"correct": sum(r["ok"] for r in rows), "refused": sum(r["refused"] for r in rows), "n": len(rows),
             "prompt_tokens": sorted({r["prompt_tokens"] for r in rows})[-1], "rows": rows}
 
 
@@ -97,7 +102,7 @@ def main():
     t0 = time.perf_counter()
     res = {"tag": a.tag, "model": model, "chars": a.chars}
     res["needle"] = run_needle(a.url, model, text, a.chars)
-    print(f"NEEDLE {res['needle']['correct']}/{res['needle']['n']} at ~{res['needle']['prompt_tokens']} prompt tokens", flush=True)
+    print(f"NEEDLE {res['needle']['correct']}/{res['needle']['n']} (refused {res['needle']['refused']}) at ~{res['needle']['prompt_tokens']} prompt tokens", flush=True)
     res["long_ppl"] = run_long_ppl(a.url, model, text, a.ppl_chars)
     print(f"LONG-PPL {res['long_ppl']['ppl']:.4f} over {res['long_ppl']['tokens']} tokens past position 2,048", flush=True)
     res["seconds"] = time.perf_counter() - t0
