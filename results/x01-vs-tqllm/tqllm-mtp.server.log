@@ -1,0 +1,4 @@
+tqserve: loading model from /m/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+tqllm: 142 merged shared-input tensors read as their split row ranges
+tqllm: 2 merged shared-input tensors read as their split row ranges
+tqserve: MTP file's copy of output.weight differs from the trunk's

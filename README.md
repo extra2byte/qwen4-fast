@@ -34,6 +34,9 @@ What to keep in mind before reading further:
   shared: vLLM saw 43.86 of 47.45 GiB free at start-up in every run, and `nvidia-smi` showed 3,142 MiB
   held by other processes where that was recorded (the field report and the memory traces). No other
   GPU has been measured, and no 24 GB card: the [24 GB recipes](#24-gb-cards) peak at 23.2 GiB on this one.
+- **Against tqLLM 2.0.0** on the same card, thinking off: 385 against 272 tok/s greedy, 357 against
+  155 tok/s with sampling, 707 against 160 tok/s at 8 streams; tqLLM uses less than half the memory and
+  crashed under the tool-calling battery ([details](#against-tqllm-200)).
 - **The stock comparison stops at 8 streams.** The stock recipe was run with a 32k context and its default
   request slots. Its KV pool then holds 1.96 full-length requests, so at 4 and 8 streams requests wait in
   the queue (mean time to first token 2.7 s and 9.3 s) and the sum stays at 267-270 tok/s. A smaller context
@@ -277,6 +280,34 @@ the committed report cuts the recipe line before `EXTRA_ARGS`.
   0.8 s.
 - The 16/32/64 levels of [p06] are left out: that ladder ran 8 streams at every level
   ([what did not work](docs/what-did-not-work.md)).
+
+### Against tqLLM 2.0.0
+
+[tqLLM](https://github.com/turbo-tan/tqllm) 2.0.0 (C++, its own GGUF formats) added Qwen4-35B-A3B on the
+same day. Both engines ran on this card with the same client, the same 8 prompts and 1,024 tokens each,
+thinking off (tqLLM's own measurement setting), pass 1 discarded. Sampling was set explicitly to the model's
+recommended values (temperature 1.0, top_p 0.95, top_k 20) on both, because tqLLM's server default is
+greedy ([results/x01-vs-tqllm](results/x01-vs-tqllm/)):
+
+| | tqLLM, `Qwen4-35B-A3B-TQT.gguf` + built-in MTP + 40,960-token draft vocabulary, `--qsa-from 4096` (its model card's command) | tqLLM, unsloth `UD-IQ4_XS`, 8 slots, no drafter | `single-user.env` (8 slots, 131k context) |
+|---|---|---|---|
+| 1 stream, greedy | 271.7 tok/s | 250.6 | **385.2** |
+| 1 stream, T=1.0 | 154.5 tok/s | 93.2 | **357.2** |
+| 8 streams, T=1.0, end-to-end sum | not possible: MTP serves one slot | 160.2 | **707.2** |
+| mean time to first token, 1 stream | 70 ms | 72 ms | **47 ms** |
+| GSM8K, 200 questions, greedy | **98.0%** | not run | 96.5% (98.5% in [i03]) |
+| tool-calling battery ([below](#tool-calling)) | the server crashed about two minutes in (CUDA illegal memory access in its expert cache, [log](results/x01-vs-tqllm/tqllm-tqt-mtp.server.log)); no score | not run | 92.8% ([t01](results/t01-toolcall/)) |
+| device memory (`nvidia-smi`, minus 3.1 GiB of other processes) | 19.6 GiB | not recorded | 43.5 GiB (vLLM sizes its KV pool to the card) |
+
+- **Where tqLLM is ahead:** memory and reach. It runs Qwen4 in under 20 GiB, runs 256k contexts on a 24 GB
+  card, and runs on Macs, Windows, V100 and AMD cards; this repository needs Linux, Docker and an NVIDIA GPU,
+  and its [24 GB recipes](#24-gb-cards) stop at 16k-32k context. Its TQT file reports a KL divergence of
+  0.058 against BF16, measured by tqLLM; the two engines' quality was compared here only through GSM8K.
+- **Not measured:** unsloth's separate MTP GGUF was refused by tqLLM ("MTP file's copy of output.weight
+  differs from the trunk's"), so the IQ4_XS column has no drafter. One run each; tqLLM's greedy speed was
+  measured with `--qsa-from 4096`, which its documentation calls an approximate path on CUDA.
+- Our single-stream numbers here are higher than the 312-314 / 336-362 tok/s at the top because thinking is
+  off: answers draft better than reasoning text.
 
 ### Memory
 
