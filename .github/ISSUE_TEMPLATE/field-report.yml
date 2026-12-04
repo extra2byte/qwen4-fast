@@ -1,0 +1,18 @@
+name: Field report
+description: A run of bench/field_report.sh on your hardware (a failed start counts)
+title: "Field report: <GPU>, <recipe>"
+labels: [field-report]
+body:
+  - type: textarea
+    attributes:
+      label: report.md
+      description: Paste field-reports/<label>/report.md as written by the script.
+    validations: {required: true}
+  - type: textarea
+    attributes:
+      label: Both recipes?
+      description: A number means most next to the stock recipe from the same box. If you ran recipes/stock.env too, paste that report here.
+  - type: textarea
+    attributes:
+      label: What else was running, and anything the script could not know
+      description: Other GPU tenants, a power cap you set, thermal throttling, WSL2 or bare metal, a build from source.

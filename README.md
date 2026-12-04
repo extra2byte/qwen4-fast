@@ -70,8 +70,13 @@ Qwen4's own outputs before it gets a row.
 
 ```bash
 python3 prepare/hf_fetch.py Qwen/Qwen4-35B-A3B-FP8 models/Qwen4-35B-A3B-FP8 --verify
-MODELS_DIR=$PWD/models MAX_LEN=32768 scripts/run_experiment.sh stock
+bench/field_report.sh recipes/stock.env          # or recipes/fast-flags.env
 ```
+
+## Other cards
+
+Only this one card has been measured. If you have another, [docs/field-tests.md](docs/field-tests.md) is a
+30-minute protocol (`bench/field_report.sh`) that writes a report you can paste into an issue.
 
 ## Licence
 

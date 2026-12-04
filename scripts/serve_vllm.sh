@@ -11,9 +11,14 @@
 # put an unauthenticated server on the network.
 set -euo pipefail
 
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Machine-local settings (not committed), e.g. MODELS_DIR=/data/models. The environment still wins.
+if [ -f "$REPO/local.env" ]; then
+  while IFS='=' read -r k v; do [ -n "$k" ] && [ -z "${!k:-}" ] && export "$k=$v"; done < <(grep -vE '^\s*(#|$)' "$REPO/local.env")
+fi
 NAME=${NAME:-q4fast-vllm}
 IMAGE=${IMAGE:-vllm/vllm-openai:qwen4}
-MODELS_DIR=${MODELS_DIR:-/data/hyperqwen/qwen4/models}
+MODELS_DIR=${MODELS_DIR:-$REPO/models}
 MODEL=${MODEL:-Qwen4-35B-A3B-FP8}             # a directory under MODELS_DIR
 SERVED=${SERVED:-Qwen/Qwen4-35B-A3B}
 PORT=${PORT:-18040}

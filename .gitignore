@@ -5,3 +5,5 @@ __pycache__/
 .env
 models/
 results/*.run.log
+local.env
+field-reports/
