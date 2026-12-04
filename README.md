@@ -117,6 +117,15 @@ the int4 head the same budget is short by 60-330 MiB ([attempts](docs/what-did-n
 Only this one card has been measured. If you have another, [docs/field-tests.md](docs/field-tests.md) is a
 30-minute protocol (`bench/field_report.sh`) that writes a report you can paste into an issue.
 
+## The patched image
+
+Recipes that name a patch need the series in [patches/](patches/) applied to the base image:
+
+```bash
+docker build -t qwen4-fast:dev .
+IMAGE=qwen4-fast:dev bench/field_report.sh recipes/fast-4bit-head.env
+```
+
 ## Licence
 
 Apache-2.0. See [NOTICE](NOTICE) for what comes from HyperQwen and vLLM.
