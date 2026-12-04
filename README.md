@@ -51,6 +51,9 @@ Two things the stock recipe shows on this card:
   ([audit](results/audit_fp8.txt), `prepare/audit_weights.py`). On this card a 34 MB projection costs
   39.7 µs in BF16 and 13.2 µs in int4 through Marlin (`experimental/gemm_coldbench.py`).
 
+Everything that failed, lost or made no difference is in
+[docs/what-did-not-work.md](docs/what-did-not-work.md).
+
 ## What is being built
 
 - A quantized target `lm_head` ([patches/qwen4-lm-head-quant.patch](patches/qwen4-lm-head-quant.patch)); the int4

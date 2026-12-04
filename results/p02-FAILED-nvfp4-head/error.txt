@@ -1,0 +1,5 @@
+  File "/usr/local/lib/python3.14/dist-packages/vllm/model_executor/layers/vocab_parallel_embedding.py", line 618, in __init__
+  File "/usr/local/lib/python3.14/dist-packages/vllm/model_executor/layers/vocab_parallel_embedding.py", line 324, in __init__
+  File "/usr/local/lib/python3.14/dist-packages/vllm/model_executor/layers/quantization/online/base.py", line 400, in resolve_quant_method_cls
+    raise NotImplementedError(
+NotImplementedError: language_model.lm_head: Nvfp4WeightOnlyOnlineLinearMethod does not support the lm_head, use `fp8_per_channel` (or `fp8_per_channel_static` with `activation: null`) or `int4_per_group_32_asym`.
