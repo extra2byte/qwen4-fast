@@ -1,0 +1,9 @@
+# h03-dflash2-draft4bit-head-gptq  2026-12-04T14:28:27Z  (screening protocol)
+# pass 1 (discard: includes compilation)
+# 2026-12-04 14:28:27 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 h03-dflash2-draft4bit-head-gptq pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=326.9 tok/s | decode(C/meanTPOT)=335.3 | per-stream 260.8-473.3 | tok/step=3.00 | meanTTFT=43 ms | tokens=7869 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 14:28:52 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 h03-dflash2-draft4bit-head-gptq
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=307.8 tok/s | decode(C/meanTPOT)=315.3 | per-stream 238.5-432.8 | tok/step=2.87 | meanTTFT=41 ms | tokens=7839 finish=length,stop count=usage
+# 2026-12-04 14:29:17 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 h03-dflash2-draft4bit-head-gptq
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=321.4 tok/s | decode(C/meanTPOT)=326.4 | per-stream 236.3-487.1 | tok/step=2.96 | meanTTFT=37 ms | tokens=7994 finish=length,stop count=usage

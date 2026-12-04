@@ -23,7 +23,7 @@ tokens, thinking on, second pass after a restart ([bench/q4bench.py](bench/q4ben
 | + 4-bit routed experts at load time (`recipes/fast-4bit.env`) | **229-241 tok/s** | **246-257 tok/s** | 2.0-2.1 / 2.1-2.2 | 98.5% | 7.345 |
 | + int4 target `lm_head` (`recipes/fast-4bit-head.env`, needs two patches) | **255-265 tok/s** | **277-280 tok/s** | 2.0-2.1 / 2.2 | 97.5% | 7.463 |
 | same, head calibrated with GPTQ (`prepare/gptq_lm_head.py`) | 265 tok/s | 277-287 tok/s | 2.0-2.1 / 2.2 | 99.0% | 7.403 |
-| 4-bit, no speculation (reference) | 157 tok/s | 160 tok/s | 1 | | |
+| 4-bit, no speculation, calibrated int4 head (reference) | 182 tok/s | 186 tok/s | 1 | | |
 | 4-bit + DFlash2 drafter, BF16 head (needs `qwen4-dflash2-taps.patch`) | 249-256 tok/s | 265-285 tok/s | 2.8-2.9 / 3.0-3.1 | | |
 | 4-bit + DFlash2 + int4 head (round-to-nearest) | **289-290 tok/s** | **318-326 tok/s** | 2.7-2.8 / 3.0-3.1 | 97.5% | 7.454 |
 
@@ -66,11 +66,34 @@ because requests queue for memory):
 | streams | 1 | 2 | 4 | 8 | 16 | 32 | 64 |
 |---|---|---|---|---|---|---|---|
 | stock recipe | 137 | 218 | 267 | 270 | - | - | - |
-| `fast-4bit` | 227-237 | 388 | 599 | 808 | 1,198 | 1,668 | 1,986 |
+| 4-bit + calibrated int4 head, no speculation | 181 | | | | 1,094 | 1,564 | 2,114 |
+| same, MTP-1 | 246 | | | | 1,225 | **1,885** | **2,421** |
+| same, MTP-2 | **253** | 412 | 652 | 903 | **1,290** | 1,702 | 2,172 |
 
-The 16-64 columns are at a 32k context limit with MTP-2 still on
-([report](results/field-report-rtx6000ada-fast-4bit/report.md)); speculation off at high concurrency has
-not been measured yet.
+MTP-2 wins up to 16 streams, MTP-1 from 32 up (one pass each at 16-64; a schedule that switches at 16 is
+being measured). The 2/4/8 columns of the MTP-2 row are from the run with the round-to-nearest head.
+
+## Where a step goes
+
+One no-speculation decode step on the 4-bit model with the int4 head, profiled on the running server
+(`bench/profile_step.py`, [output](results/h02-profile-nospec.txt)): 5.54 ms, the GPU busy for 97.3% of
+it, 1,346 kernel launches. The server's Python is not the cost; rewriting it would buy at most the 2.7%
+the GPU idles.
+
+| kernels | calls per step | ms per step |
+|---|---|---|
+| Marlin, 4-bit dense trunk and head | 81 | 1.53 |
+| cuBLAS small BF16 GEMV (shared experts, routers, ...) | 191 | 1.08 |
+| Marlin MoE, 4-bit experts | 80 | 0.96 |
+| hyper-connection down and up GEMMs, BF16 | 162 | 1.16 |
+| cuBLAS split-K reduce | 121 | 0.58 |
+| everything else (GDN, routing, attention, sampling) | ~700 | ~0.9 |
+
+About 470 small BF16 GEMMs of 5-8 us each are what is left; they are bound by per-kernel cost, not by
+bytes, so quantizing them does not help and fusing them does.
+[patches/hc-fused-sm89.patch](patches/hc-fused-sm89.patch) turns on fused hyper-connection kernels for
+sm_89 (off by default): 1.40 -> 1.01 ms per pass in a cold bench
+([output](results/h01-hc-fused-coldbench.txt)); the server A/B is running.
 
 Quality of the three weight sets, same battery ([bench/quality.py](bench/quality.py),
 [bench/longctx.py](bench/longctx.py)):

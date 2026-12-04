@@ -1,0 +1,413 @@
+# [q4fast] hc-fused-sm89: opt-in fused hyper-connection kernels on SM89 (VLLM_QWEN4_HC_FUSED_SM89)
+# Why: on SM89 each of the 81 GatedResidual modules of Qwen4-35B-A3B runs 5
+# kernels (combine+norm, down GEMM, hc_silu, up GEMM, hc_gate_mix); SM90/SM100
+# run 3, with the SiLU fused into the down GEMM and the gate-mix into the up
+# GEMM. Per kernel, what keeps SM89 out:
+# - up + gate-mix, small M (hc_up_gate_mix_small_m): a dispatch gate only. The
+#   kernel is m16n8k16 bf16/fp16 mma.sync, cp.async and L1::no_allocate loads,
+#   documented SM80+, and already drops PDL below capability 9. GatedResidual
+#   called it, and registered its warmup, on capability 9.0 / 10.x only.
+# - down + SiLU, FMA backend (M <= 4): three incidental SM90 dependencies, no
+#   dispatch-only gate. elect.sync (CuTe DSL rejects the trace on sm_89),
+#   griddepcontrol.wait / .launch_dependents, and a PDL launch attribute, all
+#   unconditional. The GEMM itself is plain FMA with warp shuffles.
+# - down + SiLU, split-K MMA backend (M >= 5): cannot run. It reduces over a
+#   CTA cluster through DSMEM (st.shared::cluster, cluster barrier), stages
+#   tiles with mbarriers and uses setmaxnreg: SM90 by design. Not ported.
+# Nothing is keyed by capability in a warmup table, and no CuTe DSL build
+# target is missing: nvidia-cutlass-dsl 4.8.0 detects and assembles for sm_89.
+# What (all behind VLLM_QWEN4_HC_FUSED_SM89, default off, capability exactly 8.9):
+# - hc_up_gate_mix_small_m is dispatched for M <= 16 (the SM90 threshold) and
+#   its warmup is registered, so the two compiled variants exist before graph
+#   capture. The Triton long-prefill kernel of the SM90 branch stays SM90.
+# - HcDownSiluFma takes sm90 (default True). False leaves out the two
+#   griddepcontrol instructions and the PDL launch attribute, and lets lane 0
+#   of each warp publish the partial sum that elect.sync's lane publishes: the
+#   butterfly reduction leaves the same value in every lane. HcDownSiluGemm,
+#   _get_kernel and hc_down_silu pass it through; with it False the dispatch is
+#   FMA for every M and the M=1 weight-prefetch variant (useful only ahead of a
+#   PDL wait) is not used.
+# - The fused down kernel takes 1 <= M <= VLLM_QWEN4_HC_FUSED_SM89_DOWN_MAX_M
+#   (default 4, upstream's FMA range; larger M keeps Linear + hc_silu).
+#   request_hc_down_silu_warmup registers the same range.
+# - Both variables are registered in envs.py.
+# Result on 8.9 with the knob on: 80 layer modules 5 -> 3 launches at M <= 4,
+# 5 -> 4 at M 5..16; the final mixer (no fused down upstream either) 5 -> 4;
+# 405 -> 244 launches per target pass at M <= 4, 405 -> 324 at M 5..16.
+# Outputs are not bit-identical to the unfused path (gate kept in FP32, approx
+# reciprocal in the sigmoids, other summation order), as on SM90.
+# How checked (CPU only, in vllm/vllm-openai:qwen4 with this tree mounted;
+# nothing here has run on a GPU):
+# - CUTE_DSL_ARCH=sm_89, real shapes (K 8192, rank 256, hidden 2048): the up
+#   kernel (1 and 2 row groups, bf16 and fp16, PDL off as the owner selects at
+#   8.9) and the FMA down kernel with sm90=False (M 1,2,3,4,8,16, and the four
+#   units request_hc_down_silu_warmup registers) trace and pass ptxas for
+#   .target sm_89. As shipped, the FMA and MMA kernels are rejected there
+#   (CONFIG_UNSUPPORTED_ARCH at elect_one / PipelineCpAsync) and the up kernel
+#   with PDL fails ptxas (griddepcontrol requires sm_90). The one device query
+#   of the up kernel's launch (max shared memory per SM) was stubbed with 102400.
+# - CUTE_DSL_ARCH=sm_90a: the PTX of the FMA (M=1 prefetch, M=3), MMA and up
+#   kernels is byte-identical before and after this commit.
+# - GatedResidual under a mocked capability (8.0, 8.6, 8.9, 9.0, 10.0, 12.0,
+#   none), M from 1 to 512, with and without combine: the kernels called and
+#   the warmup registered equal the pristine tree's in all 338 cases with the
+#   knob off, and with it on for every capability but 8.9; on 8.9 with the knob
+#   on the paths are the ones above, for DOWN_MAX_M unset, 8 and 0.
+# Not checked: that the kernels launch and capture into a CUDA graph on the
+# card, their output against the unfused path, and whether they are faster.
+# The SM90 warm-up now builds the same kernel key as the runtime call (five
+# arguments), so the warmed kernel is the one that runs.
+# Measured cold on an RTX 6000 Ada (experimental/hc_fused_coldbench.py), ms per
+# 81-module pass, unfused / both fused: M=1 1.40 / 1.01, M=4 1.35 / 1.01,
+# M=8 1.35 / 1.06, M=16 1.37 / 1.45 (up kernel only: 1.24).
+#
+# Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
+#   patch -p1 --fuzz 0 -d <site-packages>
+# The files it changes are part of vLLM (Apache-2.0); this patch is offered under the same licence.
+diff --git a/vllm/envs.py b/vllm/envs.py
+index 91554ff..cddd9b0 100644
+--- a/vllm/envs.py
++++ b/vllm/envs.py
+@@ -329,6 +329,8 @@ if TYPE_CHECKING:
+     VLLM_DISABLE_DSV4_MEGAMOE_SHARED_EXPERT_FUSION: bool = False
+     VLLM_SKINNY_GEMM_MAX_WEIGHT_BYTES: int = 0
+     VLLM_MTP_DRAFT_VOCAB_IDS: str = ""
++    VLLM_QWEN4_HC_FUSED_SM89: bool = False
++    VLLM_QWEN4_HC_FUSED_SM89_DOWN_MAX_M: int = 4
+     VLLM_LM_HEAD_CAPTURE_DIR: str = ""
+     VLLM_LM_HEAD_INT4_FILE: str = ""
+     VLLM_SHARED_EXPERTS_STREAM_TOKEN_THRESHOLD: int = 256
+@@ -2285,6 +2287,20 @@ environment_variables: dict[str, Callable[[], Any]] = {
+     # vllm.v1.worker.gpu.spec_decode.draft_vocab. Empty (the default): the
+     # drafter scores the whole head.
+     "VLLM_MTP_DRAFT_VOCAB_IDS": lambda: os.getenv("VLLM_MTP_DRAFT_VOCAB_IDS", ""),
++    # Qwen4 on an SM89 GPU (Ada): run the fused HyperConnection kernels that
++    # are otherwise dispatched on SM90/SM100 only, without PDL: the small-M
++    # up-projection + gate-mix (M <= 16) and the FMA down-projection + SiLU.
++    # Off (the default): SM89 keeps the Linear GEMM + Triton glue kernels.
++    "VLLM_QWEN4_HC_FUSED_SM89": lambda: bool(
++        int(os.getenv("VLLM_QWEN4_HC_FUSED_SM89", "0"))
++    ),
++    # Largest token count the SM89 fused down-projection + SiLU takes. It has
++    # only the FMA backend there (the split-K MMA backend needs SM90 CTA
++    # clusters), which upstream uses up to M = 4; larger values are for
++    # measuring where it stops winning. 0 keeps the unfused down projection.
++    "VLLM_QWEN4_HC_FUSED_SM89_DOWN_MAX_M": lambda: int(
++        os.getenv("VLLM_QWEN4_HC_FUSED_SM89_DOWN_MAX_M", "4")
++    ),
+     # Calibration run: directory where the target model accumulates the
+     # second moment H = X^T X of its lm_head inputs (one safetensors file per
+     # process, rewritten periodically and at shutdown); see
+diff --git a/vllm/models/qwen4_exp/nvidia/hyperconnection.py b/vllm/models/qwen4_exp/nvidia/hyperconnection.py
+index f34e618..6580a59 100644
+--- a/vllm/models/qwen4_exp/nvidia/hyperconnection.py
++++ b/vllm/models/qwen4_exp/nvidia/hyperconnection.py
+@@ -47,6 +47,7 @@ from .ops.hc import (
+     hc_combine_norm,
+     hc_down_silu_sm100,
+     hc_down_silu_sm100_supported,
++    hc_fused_sm89,
+     hc_gate_mix,
+     hc_silu,
+     hc_up_gate_mix_small_m_supported,
+@@ -88,6 +89,9 @@ class GatedResidual(nn.Module):
+         self.hc_count = config.hc_count
+         self.hidden_size = config.hidden_size
+         self.use_combine = use_combine
++        # SM89 opt-in for the fused CuTe DSL kernels (no PDL there).
++        self._hc_fused_sm89 = hc_fused_sm89()
++        self._sm89_down_max_m = envs.VLLM_QWEN4_HC_FUSED_SM89_DOWN_MAX_M
+ 
+         norm_size = (
+             self.hyper_hidden_size if config.hc_per_branch_norm else config.hidden_size
+@@ -122,7 +126,7 @@ class GatedResidual(nn.Module):
+             self._use_hc_down_silu = (
+                 weight.shape[1] % 8 == 0
+                 and weight.dtype == torch.bfloat16
+-                and current_platform.has_device_capability(90)
++                and (current_platform.has_device_capability(90) or self._hc_fused_sm89)
+             )
+             self._use_hc_down_silu_sm100 = (
+                 not envs.VLLM_BATCH_INVARIANT
+@@ -165,6 +169,7 @@ class GatedResidual(nn.Module):
+         if self._use_hc_up_gate_mix_small_m and (
+             current_platform.is_device_capability_family(100)
+             or current_platform.is_device_capability(90)
++            or self._hc_fused_sm89
+         ):
+             # CuTe DSL is imported only where the kernel can run.
+             from .ops.cute_dsl.hc_up_gate_mix_small_m import hc_up_gate_mix_small_m
+@@ -195,6 +200,9 @@ class GatedResidual(nn.Module):
+                 xn, self.input_mix_weight_down_block_inject.weight
+             )
+         cutedsl_max_m = self._sm100_down_min_m - 1 if use_sm100 else MAX_FUSED_M
++        if self._hc_fused_sm89:
++            # FMA backend only; see request_hc_down_silu_warmup.
++            cutedsl_max_m = min(cutedsl_max_m, self._sm89_down_max_m)
+         if (
+             self._use_hc_down_silu
+             and not envs.VLLM_BATCH_INVARIANT
+@@ -205,6 +213,7 @@ class GatedResidual(nn.Module):
+                 self.input_mix_weight_down_block_inject.weight,
+                 self.hc_lowrank,
+                 self.hc_count,
++                sm90=not self._hc_fused_sm89,
+             )
+         down_and_injection = self.input_mix_weight_down_block_inject(xn)
+         split_sizes = [self.hc_lowrank, self.hc_count, self.pad_size]
+@@ -227,13 +236,13 @@ class GatedResidual(nn.Module):
+                 return hc_up_gate_mix_small_m(lowrank, xn, w_up)
+             return hc_up_gate_mix_tcgen05(lowrank, xn, w_up)
+ 
+-        if not lora and sm90:
++        if not lora and (sm90 or self._hc_fused_sm89):
+             if self._use_hc_up_gate_mix_small_m and num_tokens <= 16:
+                 from .ops.cute_dsl.hc_up_gate_mix_small_m import hc_up_gate_mix_small_m
+ 
+                 return hc_up_gate_mix_small_m(lowrank, xn, w_up)
+             # #66791 built the Triton kernel for long prefill.
+-            if self._use_hc_up_gate_mix_triton and num_tokens >= 512:
++            if sm90 and self._use_hc_up_gate_mix_triton and num_tokens >= 512:
+                 return hc_up_gate_mix_triton(lowrank, xn, w_up)
+ 
+         gate = self.input_mix_weight_up(lowrank)  # [M, D]
+diff --git a/vllm/models/qwen4_exp/nvidia/ops/cute_dsl/_hc_down_silu_fma.py b/vllm/models/qwen4_exp/nvidia/ops/cute_dsl/_hc_down_silu_fma.py
+index 8902e81..190cf95 100644
+--- a/vllm/models/qwen4_exp/nvidia/ops/cute_dsl/_hc_down_silu_fma.py
++++ b/vllm/models/qwen4_exp/nvidia/ops/cute_dsl/_hc_down_silu_fma.py
+@@ -30,6 +30,11 @@ class HcDownSiluFma:
+     vllm/model_executor/kernels/linear/cute_dsl/_ll_bf16_dotprod.py for the
+     GEMM structure; only the epilogue differs. The compile key is
+     `(M, K, threadblock_size, rank, hc)`.
++
++    `sm90=False` builds the kernel for an SM80-class target: no PDL
++    (griddepcontrol and the PDL launch attribute need SM90) and lane 0 in
++    place of `elect.sync` (SM90) to publish each warp's partial sum. The GEMM
++    and the epilogue are the same.
+     """
+ 
+     def __init__(
+@@ -41,7 +46,9 @@ class HcDownSiluFma:
+         prefetch_pdl_weights: bool = False,
+         rank: int = 320,
+         hc: int = 4,
++        sm90: bool = True,
+     ):
++        self.sm90 = sm90
+         self.threadblock_size = threadblock_size
+         self.main_vec_width = main_vec_width
+         self.tail_vec_width = tail_vec_width
+@@ -196,7 +203,7 @@ class HcDownSiluFma:
+             block=[self.threadblock_size, 1, 1],
+             smem=M * 4 * self.num_warps,
+             stream=stream,
+-            use_pdl=True,
++            use_pdl=self.sm90,
+             min_blocks_per_mp=1,
+         )
+ 
+@@ -251,7 +258,8 @@ class HcDownSiluFma:
+                 for tile in cutlass.range_constexpr(prefetch_tiles):
+                     cute.autovec_copy(tB[None, tile], prefetched_b[tile, None])
+ 
+-        cute.arch.griddepcontrol_wait()
++        if const_expr(self.sm90):
++            cute.arch.griddepcontrol_wait()
+ 
+         # 128-bit vectorized main loop
+         if const_expr(k_main_elems > 0):
+@@ -307,7 +315,13 @@ class HcDownSiluFma:
+         smem_red_layout = cute.make_layout((M, num_warps), stride=(num_warps, 1))
+         smem = cutlass.utils.SmemAllocator()
+         sm = smem.allocate_tensor(cutlass.Float32, smem_red_layout, byte_alignment=16)
+-        with cute.arch.elect_one():
++        if const_expr(self.sm90):
++            with cute.arch.elect_one():
++                for m in cutlass.range_constexpr(M):
++                    sm[m, wid] = acc[m]
++        # Every lane holds the same butterfly-reduced sum, so lane 0 writes
++        # the bits the elected lane would.
++        elif tidx % cute.arch.WARP_SIZE == 0:
+             for m in cutlass.range_constexpr(M):
+                 sm[m, wid] = acc[m]
+ 
+@@ -331,4 +345,5 @@ class HcDownSiluFma:
+                     gC[m, n_idx] = (z * _sigmoid_f32(z)).to(cutlass.BFloat16)
+                 else:
+                     gC[m, n_idx] = x_bf16
+-        cute.arch.griddepcontrol_launch_dependents()
++        if const_expr(self.sm90):
++            cute.arch.griddepcontrol_launch_dependents()
+diff --git a/vllm/models/qwen4_exp/nvidia/ops/cute_dsl/hc_down_silu.py b/vllm/models/qwen4_exp/nvidia/ops/cute_dsl/hc_down_silu.py
+index de6e863..b37a5c6 100644
+--- a/vllm/models/qwen4_exp/nvidia/ops/cute_dsl/hc_down_silu.py
++++ b/vllm/models/qwen4_exp/nvidia/ops/cute_dsl/hc_down_silu.py
+@@ -11,6 +11,10 @@ to preserve the production rounding boundary).
+ The GEMM uses an FMA backend for M <= 4 and a split-K MMA backend beyond,
+ both with PDL. Above M=48 the model runs the SM100 tcgen05 down+inject+SiLU
+ kernel (`hc_down_silu_sm100`); elsewhere it uses its Linear module.
++
++SM89 (opt-in, VLLM_QWEN4_HC_FUSED_SM89) has the FMA backend only, built
++without PDL and `elect.sync`: the split-K MMA backend reduces over a CTA
++cluster through DSMEM and stages its tiles with mbarriers, all SM90.
+ """
+ 
+ import logging
+@@ -20,8 +24,11 @@ from typing import Any, Literal
+ 
+ import torch
+ 
++import vllm.envs as envs
+ from vllm.platforms import current_platform
+ 
++from ..hc import hc_fused_sm89
++
+ logger = logging.getLogger(__name__)
+ 
+ # The fused kernel stops winning past M ~ 64 on Qwen3.8-Next-Flash.
+@@ -42,18 +49,25 @@ class HcDownSiluGemm:
+     """Dispatch/compile cache for the fused mHC down+SiLU GEMM."""
+ 
+     def __init__(
+-        self, rank: int, hc: int, k: int, *, prefetch_pdl_weights: bool = False
++        self,
++        rank: int,
++        hc: int,
++        k: int,
++        *,
++        prefetch_pdl_weights: bool = False,
++        sm90: bool = True,
+     ) -> None:
+         self.rank = rank
+         self.hc = hc
+         self.k = k
+         self._prefetch_pdl_weights = prefetch_pdl_weights
++        self._sm90 = sm90
+         self._compiled: dict[CompileKey, Any] = {}
+         self._warmup_m: set[int] = set()
+         self._warmup_registered = False
+ 
+     def dispatch(self, m: int) -> CompileKey:
+-        if m <= 4 or self.k < 2048:
++        if m <= 4 or self.k < 2048 or not self._sm90:
+             return ("fma", m, self.k, 128)
+         return ("mma", *_SM100F_TUNED_SPLITK[m])
+ 
+@@ -92,6 +106,7 @@ class HcDownSiluGemm:
+                 prefetch_pdl_weights=self._prefetch_pdl_weights,
+                 rank=self.rank,
+                 hc=self.hc,
++                sm90=self._sm90,
+             )
+             extra_args = (M, K, 1)  # runtime N placeholder
+             options = "--enable-tvm-ffi --ptxas-options -maxrregcount=64"
+@@ -136,6 +151,7 @@ class HcDownSiluGemm:
+                     self.hc,
+                     self.k,
+                     self._prefetch_pdl_weights,
++                    self._sm90,
+                     compile_key,
+                 ),
+                 compile=partial(self.compile, compile_key),
+@@ -169,9 +185,15 @@ class HcDownSiluGemm:
+ 
+ @lru_cache
+ def _get_kernel(
+-    rank: int, hc: int, k: int, prefetch_pdl_weights: bool = False
++    rank: int,
++    hc: int,
++    k: int,
++    prefetch_pdl_weights: bool = False,
++    sm90: bool = True,
+ ) -> HcDownSiluGemm:
+-    return HcDownSiluGemm(rank, hc, k, prefetch_pdl_weights=prefetch_pdl_weights)
++    return HcDownSiluGemm(
++        rank, hc, k, prefetch_pdl_weights=prefetch_pdl_weights, sm90=sm90
++    )
+ 
+ 
+ def hc_down_silu(
+@@ -179,6 +201,7 @@ def hc_down_silu(
+     weight: torch.Tensor,
+     rank: int,
+     hc: int,
++    sm90: bool = True,
+ ) -> tuple[torch.Tensor, torch.Tensor]:
+     """Fused Qwen4Exp HC down projection + SiLU.
+ 
+@@ -187,12 +210,14 @@ def hc_down_silu(
+         weight: Merged down+inject weight, [N, K].
+         rank: Number of low-rank output columns.
+         hc: Number of injection-logit output columns.
++        sm90: False selects the SM89 build (FMA only, no PDL).
+ 
+     Returns:
+         LoRA activations [M, rank] and injection logits [M, hc].
+ 
+     """
+-    kernel = _get_kernel(rank, hc, weight.shape[1], x.shape[0] == 1)
++    # The M=1 weight prefetch only pays under PDL, ahead of the wait.
++    kernel = _get_kernel(rank, hc, weight.shape[1], sm90 and x.shape[0] == 1, sm90)
+     output = kernel(x, weight)
+     return output[:, :rank], output[:, rank : rank + hc]
+ 
+@@ -210,12 +235,21 @@ def request_hc_down_silu_warmup(
+         k: Input feature size.
+ 
+     """
+-    if not current_platform.has_device_capability(90) or k % 8 != 0:
++    if k % 8 != 0:
++        return
++    if hc_fused_sm89():
++        # Same range as GatedResidual's SM89 dispatch.
++        max_m = min(envs.VLLM_QWEN4_HC_FUSED_SM89_DOWN_MAX_M, MAX_FUSED_M)
++        _get_kernel(rank, hc, k, False, False).request_warmup(
++            {int(m) for m in m_values if 1 <= m <= max_m}
++        )
++        return
++    if not current_platform.has_device_capability(90):
+         return
+     m_set = {int(m) for m in m_values if 1 <= m <= MAX_FUSED_M}
+     # M=1 dispatches to the weight-prefetching PDL variant.
+-    _get_kernel(rank, hc, k, True).request_warmup(m_set & {1})
+-    _get_kernel(rank, hc, k).request_warmup(m_set - {1})
++    _get_kernel(rank, hc, k, True, True).request_warmup(m_set & {1})
++    _get_kernel(rank, hc, k, False, True).request_warmup(m_set - {1})
+ 
+ 
+ __all__ = [
+diff --git a/vllm/models/qwen4_exp/nvidia/ops/hc.py b/vllm/models/qwen4_exp/nvidia/ops/hc.py
+index 99fbc48..8a6ebdf 100644
+--- a/vllm/models/qwen4_exp/nvidia/ops/hc.py
++++ b/vllm/models/qwen4_exp/nvidia/ops/hc.py
+@@ -6,6 +6,7 @@ from dataclasses import dataclass
+ 
+ import torch
+ 
++import vllm.envs as envs
+ from vllm.platforms import current_platform
+ from vllm.triton_utils import tl, triton
+ 
+@@ -316,6 +317,14 @@ def _hc_up_gate_mix_triton_kernel(
+     )
+ 
+ 
++def hc_fused_sm89() -> bool:
++    """SM89 opt-in (VLLM_QWEN4_HC_FUSED_SM89) for the fused CuTe DSL HC kernels.
++
++    Exactly 8.9: the only pre-SM90 target these kernels were assembled for.
++    """
++    return envs.VLLM_QWEN4_HC_FUSED_SM89 and current_platform.is_device_capability(89)
++
++
+ def hc_up_gate_mix_small_m_supported(w_up: torch.Tensor, hc_count: int) -> bool:
+     """`hc_up_gate_mix_small_m`: warp MMAs over 32-wide K tiles, 16 hidden
+     columns per CTA. Kept here so the check does not import CuTe DSL."""
+@@ -655,6 +664,7 @@ __all__ = [
+     "hc_combine_norm",
+     "hc_down_silu_sm100",
+     "hc_down_silu_sm100_supported",
++    "hc_fused_sm89",
+     "hc_gate_mix",
+     "hc_silu",
+ ]

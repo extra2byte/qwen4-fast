@@ -1,0 +1,22 @@
+# g03-mtp1-head-gptq-c64  2026-12-04T14:18:04Z
+# pass 1 (discard: includes compilation)
+# 2026-12-04 14:18:04 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 g03-mtp1-head-gptq-c64 pass1
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=243.8 tok/s | decode(C/meanTPOT)=246.6 | per-stream 222.9-271.9 | tok/step=1.68 | meanTTFT=41 ms | tokens=7919 finish=length,stop count=usage
+# 2026-12-04 14:18:37 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 g03-mtp1-head-gptq-c64 pass1
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=260.4 tok/s | decode(C/meanTPOT)=263.1 | per-stream 249.3-277.4 | tok/step=1.79 | meanTTFT=36 ms | tokens=7848 finish=length,stop count=usage
+# pass 2 (keep)
+# 2026-12-04 14:19:07 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 g03-mtp1-head-gptq-c64
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=248.0 tok/s | decode(C/meanTPOT)=250.8 | per-stream 232.0-272.0 | tok/step=1.71 | meanTTFT=38 ms | tokens=7884 finish=length,stop count=usage
+# 2026-12-04 14:19:39 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 g03-mtp1-head-gptq-c64
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=260.1 tok/s | decode(C/meanTPOT)=262.6 | per-stream 251.0-276.5 | tok/step=1.80 | meanTTFT=37 ms | tokens=7918 finish=length,stop count=usage
+# 2026-12-04 14:20:09 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=16 g03-mtp1-head-gptq-c64
+ROW C16 T=default thinking=default max_tokens=1024 | e2e=1224.8 tok/s | decode(C/meanTPOT)=1486.3 | per-stream 80.5-101.6 | tok/step=1.70 | meanTTFT=1190 ms | tokens=15736 finish=length,stop count=usage
+# 2026-12-04 14:20:22 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=32 g03-mtp1-head-gptq-c64
+ROW C32 T=default thinking=default max_tokens=1024 | e2e=1885.0 tok/s | decode(C/meanTPOT)=2093.6 | per-stream 62.3-71.1 | tok/step=1.70 | meanTTFT=288 ms | tokens=31477 finish=length,stop count=usage
+# 2026-12-04 14:20:39 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=64 g03-mtp1-head-gptq-c64
+ROW C64 T=default thinking=default max_tokens=1024 | e2e=2421.3 tok/s | decode(C/meanTPOT)=2730.6 | per-stream 40.4-46.1 | tok/step=1.70 | meanTTFT=563 ms | tokens=62600 finish=length,stop count=usage
+# pass 3 (repeat of C1, to show the spread)
+# 2026-12-04 14:21:05 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=default thinking=default max_tokens=1024 prompts=8 g03-mtp1-head-gptq-c64 pass3
+ROW C1 T=default thinking=default max_tokens=1024 | e2e=246.0 tok/s | decode(C/meanTPOT)=248.6 | per-stream 234.9-273.5 | tok/step=1.70 | meanTTFT=38 ms | tokens=7876 finish=length,stop count=usage
+# 2026-12-04 14:21:37 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 thinking=default max_tokens=1024 prompts=8 g03-mtp1-head-gptq-c64 pass3
+ROW C1 T=0 thinking=default max_tokens=1024 | e2e=261.9 tok/s | decode(C/meanTPOT)=264.7 | per-stream 248.5-277.9 | tok/step=1.80 | meanTTFT=37 ms | tokens=7880 finish=length,stop count=usage

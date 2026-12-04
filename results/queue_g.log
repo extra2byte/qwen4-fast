@@ -1,0 +1,7 @@
+== g01-nospec-head-gptq-c64 14:00:16
+   exit 0 ROW C16 T=default thinking=default max_tokens=1024 | e2e=1094.1 tok/s  ROW C32 T=default thinking=default max_tokens=1024 | e2e=1564.0 tok/s  ROW C64 T=default thinking=default max_tokens=1024 | e2e=2113.6 tok/s  
+== g02-mtp2-head-gptq-c64 14:08:14
+   exit 0 ROW C16 T=default thinking=default max_tokens=1024 | e2e=1290.0 tok/s  ROW C32 T=default thinking=default max_tokens=1024 | e2e=1701.5 tok/s  ROW C64 T=default thinking=default max_tokens=1024 | e2e=2172.2 tok/s  
+== g03-mtp1-head-gptq-c64 14:15:15
+   exit 0 ROW C16 T=default thinking=default max_tokens=1024 | e2e=1224.8 tok/s  ROW C32 T=default thinking=default max_tokens=1024 | e2e=1885.0 tok/s  ROW C64 T=default thinking=default max_tokens=1024 | e2e=2421.3 tok/s  
+queue G done 14:22:10

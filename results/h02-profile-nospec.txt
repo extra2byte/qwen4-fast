@@ -1,0 +1,345 @@
+# 2026-12-04 14:25:09 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 max_tokens=200 thinking=default prompt="Explain how a modern SSD's flash translation layer"...
+warm 1       186.4 tok/s | TPOT 5.364 ms | tok/step=- | tokens=200 prompt=59 finish=length TTFT=35 ms
+warm 2       186.4 tok/s | TPOT 5.364 ms | tok/step=- | tokens=200 prompt=59 finish=length TTFT=31 ms
+profiled     181.0 tok/s | TPOT 5.526 ms | tok/step=- | tokens=200 prompt=59 finish=length TTFT=42 ms
+profiler cost: x1.03 on TPOT (186.4 -> 181.0 tok/s); /stop_profile took 11.7 s
+trace: ./traces/nospec_dp0_pp0_tp0_dcp0_ep0_rank0.1796394314889001257.pt.trace.json.gz  (17.5 MB)
+# trace ./traces/nospec_dp0_pp0_tp0_dcp0_ep0_rank0.1796394314889001257.pt.trace.json.gz
+# vllm_version=0.1.dev26393+gf247de72b  cuda_runtime_version=13020  cuda_driver_version=13040  cupti_version=130201  gpu=NVIDIA RTX 6000 Ada Generation
+# events by category: cpu_op=119614, cuda_driver=3680, cuda_runtime=15013, gpu_memcpy=3427, gpu_memset=2001, gpu_user_annotation=641, kernel=264156, overhead=34, trace=1, user_annotation=202
+engine steps found: 202   GPU activities: 269584  (given to a step by launch call: 269584, by start time: 0, before the first step: 0)
+
+step kinds (annotation name: count, mean period ms, mean launches)
+  prefill execute_context_1(59)_generation_0(0)                                  x1     33.403    1730.0
+  decode  execute_context_0(0)_generation_1(1)                                   x199    5.549    1346.0
+  empty   execute_context_0(0)_generation_0(0)                                   x2        nan       0.0
+
+per step (ms). * = in the tables below (196 steps: decode followed by decode, first 2 skipped)
+step  kind/tok    period    busy  sumdur    idle   intra    tail  launches  graph  calls    host   
+----  ----------  ------  ------  ------  ------  ------  ------  --------  -----  -----  ------  -
+   0  prefill/59  33.403  15.874  18.480  17.529  17.175   0.354      1730   1255    519  33.677   
+   1  decode/1     7.602   5.392   6.598   2.210   2.209   0.001      1346   1288     59   3.372   
+   2  decode/1     5.541   5.392   6.591   0.149   0.148   0.001      1346   1288     59   3.556   
+   3  decode/1     5.542   5.387   6.592   0.156   0.156  -0.000      1346   1288     59   3.336  *
+   4  decode/1     5.529   5.381   6.591   0.149   0.148   0.001      1346   1288     59   3.408  *
+   5  decode/1     5.539   5.392   6.596   0.147   0.147   0.000      1346   1288     59   3.638  *
+   6  decode/1     5.536   5.388   6.572   0.148   0.148  -0.000      1346   1288     59   3.472  *
+   7  decode/1     5.539   5.382   6.578   0.157   0.156   0.001      1346   1288     59   3.429  *
+   8  decode/1     5.532   5.384   6.573   0.148   0.149  -0.001      1346   1288     59   3.506  *
+   9  decode/1     5.557   5.399   6.607   0.158   0.158   0.001      1346   1288     59   3.469  *
+  10  decode/1     5.535   5.386   6.598   0.149   0.148   0.001      1346   1288     59   3.264  *
+  11  decode/1     5.530   5.381   6.588   0.149   0.149   0.001      1346   1288     59   3.111  *
+  12  decode/1     5.525   5.378   6.586   0.148   0.147   0.001      1346   1288     59   4.338  *
+  13  decode/1     5.550   5.394   6.608   0.156   0.155   0.001      1346   1288     59   3.870  *
+  14  decode/1     5.537   5.380   6.576   0.157   0.156   0.001      1346   1288     59   3.855  *
+  15  decode/1     5.526   5.377   6.578   0.148   0.148   0.001      1346   1288     59   3.060  *
+  16  decode/1     5.535   5.380   6.586   0.155   0.155   0.001      1346   1288     59   3.098  *
+  17  decode/1     5.533   5.387   6.585   0.146   0.148  -0.002      1346   1288     59   3.411  *
+  18  decode/1     5.548   5.391   6.583   0.157   0.159  -0.002      1346   1288     59   3.270  *
+  19  decode/1     5.531   5.383   6.590   0.148   0.149  -0.001      1346   1288     59   3.027  *
+  20  decode/1     5.531   5.384   6.582   0.147   0.147   0.000      1346   1288     59   3.033  *
+  21  decode/1     5.555   5.399   6.587   0.156   0.155   0.001      1346   1288     59   3.053  *
+  22  decode/1     5.532   5.383   6.589   0.149   0.148   0.001      1346   1288     59   3.231  *
+  23  decode/1     5.529   5.382   6.594   0.147   0.146   0.001      1346   1288     59   3.247  *
+  24  decode/1     5.543   5.387   6.590   0.156   0.156   0.001      1346   1288     59   3.023  *
+  25  decode/1     5.542   5.395   6.590   0.147   0.147  -0.000      1346   1288     59   4.252  *
+  26  decode/1     5.531   5.383   6.586   0.147   0.148  -0.000      1346   1288     59   4.827  *
+  27  decode/1     5.538   5.382   6.578   0.156   0.156   0.000      1346   1288     59   3.686  *
+  28  decode/1     5.529   5.382   6.589   0.147   0.146   0.001      1346   1288     59   3.293  *
+  29  decode/1     5.539   5.384   6.595   0.155   0.156  -0.001      1346   1288     59   3.037  *
+  30  decode/1     5.541   5.383   6.572   0.157   0.157   0.001      1346   1288     59   3.133  *
+  31  decode/1     5.545   5.391   6.584   0.154   0.154   0.001      1346   1288     59   3.222  *
+  32  decode/1     5.533   5.387   6.584   0.146   0.145   0.001      1346   1288     59   3.063  *
+  33  decode/1     5.539   5.393   6.602   0.146   0.146  -0.000      1346   1288     59   3.029  *
+  34  decode/1     5.542   5.386   6.587   0.156   0.156   0.001      1346   1288     59   3.014  *
+  35  decode/1     5.535   5.387   6.590   0.148   0.148   0.001      1346   1288     59   3.024  *
+  36  decode/1     5.529   5.381   6.584   0.147   0.147   0.001      1346   1288     59   3.006  *
+  37  decode/1     5.543   5.395   6.604   0.148   0.147   0.001      1346   1288     59   3.316  *
+  38  decode/1     5.539   5.385   6.581   0.154   0.155  -0.001      1346   1288     59   4.429  *
+  39  decode/1     5.532   5.384   6.590   0.148   0.147   0.001      1346   1288     59   4.606  *
+  40  decode/1     5.534   5.381   6.586   0.154   0.153   0.000      1346   1288     59   3.092  *
+  41  decode/1     5.546   5.399   6.594   0.147   0.146   0.001      1346   1288     59   3.067  *
+  42  decode/1     5.537   5.390   6.603   0.147   0.147   0.000      1346   1288     59   3.030  *
+  43  decode/1     5.539   5.383   6.590   0.156   0.157  -0.000      1346   1288     59   3.051  *
+  44  decode/1     5.532   5.385   6.592   0.147   0.147   0.001      1346   1288     59   3.335  *
+  45  decode/1     5.539   5.391   6.598   0.148   0.148  -0.000      1346   1288     59   3.510  *
+  46  decode/1     5.539   5.383   6.588   0.155   0.155   0.001      1346   1288     59   3.276  *
+  47  decode/1     5.525   5.379   6.579   0.147   0.146   0.001      1346   1288     59   3.067  *
+  48  decode/1     5.534   5.387   6.574   0.147   0.146   0.001      1346   1288     59   3.352  *
+  49  decode/1     5.542   5.395   6.598   0.147   0.147   0.001      1346   1288     59   3.436  *
+  50  decode/1     5.530   5.381   6.590   0.149   0.148   0.001      1346   1288     59   3.021  *
+  51  decode/1     5.536   5.380   6.584   0.156   0.155   0.001      1346   1288     59   3.055  *
+  52  decode/1     5.538   5.383   6.599   0.155   0.157  -0.001      1346   1288     59   4.697  *
+  53  decode/1     5.544   5.396   6.607   0.148   0.147   0.001      1346   1288     59   3.095  *
+  54  decode/1     5.539   5.391   6.581   0.148   0.148   0.001      1346   1288     59   3.084  *
+  55  decode/1     5.540   5.392   6.594   0.148   0.148   0.001      1346   1288     59   3.176  *
+  56  decode/1     5.532   5.384   6.589   0.148   0.148   0.000      1346   1288     59   3.293  *
+  57  decode/1     5.546   5.398   6.605   0.147   0.146   0.001      1346   1288     59   3.221  *
+  58  decode/1     5.527   5.380   6.595   0.148   0.150  -0.002      1346   1288     59   3.317  *
+  59  decode/1     5.541   5.384   6.596   0.157   0.156   0.001      1346   1288     59   3.604  *
+  60  decode/1     5.536   5.389   6.591   0.147   0.148  -0.001      1346   1288     59   3.031  *
+  61  decode/1     5.558   5.402   6.598   0.156   0.155   0.001      1346   1288     59   3.029  *
+  62  decode/1     5.536   5.388   6.579   0.148   0.148   0.001      1346   1288     59   3.069  *
+  63  decode/1     5.539   5.384   6.589   0.155   0.155   0.001      1346   1288     59   3.196  *
+  64  decode/1     5.533   5.386   6.591   0.147   0.147   0.001      1346   1288     59   3.035  *
+  65  decode/1     5.542   5.386   6.591   0.156   0.155   0.001      1346   1288     59   4.171  *
+  66  decode/1     5.525   5.377   6.583   0.148   0.148   0.001      1346   1288     59   4.966  *
+  67  decode/1     5.537   5.391   6.590   0.146   0.147  -0.001      1346   1288     59   3.350  *
+  68  decode/1     5.535   5.387   6.582   0.148   0.148   0.001      1346   1288     59   3.216  *
+  69  decode/1     5.552   5.397   6.604   0.155   0.154   0.001      1346   1288     59   3.044  *
+  70  decode/1     5.538   5.383   6.598   0.155   0.155   0.001      1346   1288     59   3.027  *
+  71  decode/1     5.535   5.388   6.589   0.147   0.147  -0.001      1346   1288     59   3.041  *
+  72  decode/1     5.539   5.390   6.586   0.149   0.150  -0.001      1346   1288     59   3.011  *
+  73  decode/1     5.557   5.400   6.597   0.156   0.156   0.001      1346   1288     59   3.037  *
+  74  decode/1     5.535   5.389   6.583   0.147   0.146   0.001      1346   1288     59   3.619  *
+  75  decode/1     5.531   5.383   6.588   0.148   0.147   0.001      1346   1288     59   3.494  *
+  76  decode/1     5.536   5.390   6.595   0.147   0.146   0.001      1346   1288     59   3.030  *
+  77  decode/1     5.547   5.399   6.600   0.148   0.147   0.001      1346   1288     59   3.054  *
+  78  decode/1     5.539   5.392   6.589   0.147   0.147   0.001      1346   1288     59   4.030  *
+  79  decode/1     5.537   5.381   6.586   0.156   0.155   0.001      1346   1288     59   4.736  *
+  80  decode/1     5.541   5.394   6.589   0.147   0.148  -0.001      1346   1288     59   3.393  *
+  81  decode/1     5.547   5.391   6.607   0.155   0.155   0.001      1346   1288     59   3.289  *
+  82  decode/1     5.547   5.389   6.592   0.157   0.157   0.001      1346   1288     59   3.058  *
+  83  decode/1     5.536   5.380   6.586   0.156   0.155   0.001      1346   1288     59   3.617  *
+  84  decode/1     5.533   5.386   6.584   0.147   0.146   0.001      1346   1288     59   3.836  *
+  85  decode/1     5.545   5.399   6.598   0.146   0.146   0.001      1346   1288     59   3.840  *
+  86  decode/1     5.531   5.383   6.598   0.148   0.148   0.001      1346   1288     59   3.252  *
+  87  decode/1     5.535   5.387   6.591   0.148   0.148  -0.000      1346   1288     59   3.046  *
+  88  decode/1     5.531   5.382   6.583   0.149   0.148   0.001      1346   1288     59   3.028  *
+  89  decode/1     5.551   5.395   6.595   0.156   0.155   0.001      1346   1288     59   3.002  *
+  90  decode/1     5.528   5.381   6.588   0.147   0.147   0.001      1346   1288     59   3.034  *
+  91  decode/1     5.534   5.386   6.582   0.148   0.147   0.001      1346   1288     59   3.975  *
+  92  decode/1     5.533   5.380   6.577   0.154   0.155  -0.001      1346   1288     59   4.941  *
+  93  decode/1     5.556   5.398   6.596   0.158   0.157   0.001      1346   1288     59   3.372  *
+  94  decode/1     5.538   5.382   6.576   0.156   0.155   0.001      1346   1288     59   3.066  *
+  95  decode/1     5.529   5.384   6.587   0.146   0.145   0.001      1346   1288     59   3.369  *
+  96  decode/1     5.534   5.385   6.577   0.149   0.148   0.001      1346   1288     59   3.346  *
+  97  decode/1     5.552   5.397   6.601   0.155   0.154   0.001      1346   1288     59   3.007  *
+  98  decode/1     5.540   5.386   6.585   0.154   0.154   0.001      1346   1288     59   3.371  *
+  99  decode/1     5.533   5.387   6.590   0.147   0.146   0.001      1346   1288     59   3.315  *
+ 100  decode/1     5.527   5.379   6.588   0.147   0.147   0.001      1346   1288     59   3.017  *
+ 101  decode/1     5.545   5.397   6.599   0.148   0.147   0.001      1346   1288     59   3.046  *
+ 102  decode/1     5.545   5.390   6.589   0.155   0.154   0.001      1346   1288     59   3.112  *
+ 103  decode/1     5.547   5.401   6.587   0.146   0.146   0.001      1346   1288     59   3.180  *
+ 104  decode/1     5.539   5.384   6.592   0.155   0.155   0.000      1346   1288     59   4.019  *
+ 105  decode/1     5.552   5.397   6.605   0.155   0.154   0.001      1346   1288     59   4.812  *
+ 106  decode/1     5.531   5.384   6.590   0.148   0.147   0.001      1346   1288     59   3.714  *
+ 107  decode/1     5.534   5.387   6.594   0.147   0.146   0.001      1346   1288     59   3.406  *
+ 108  decode/1     5.537   5.382   6.577   0.155   0.154   0.001      1346   1288     59   3.132  *
+ 109  decode/1     5.550   5.401   6.597   0.149   0.149   0.001      1346   1288     59   3.129  *
+ 110  decode/1     5.540   5.384   6.592   0.155   0.155   0.001      1346   1288     59   3.213  *
+ 111  decode/1     5.530   5.380   6.588   0.149   0.149   0.001      1346   1288     59   3.118  *
+ 112  decode/1     5.547   5.391   6.598   0.156   0.155   0.001      1346   1288     59   3.105  *
+ 113  decode/1     5.543   5.396   6.605   0.148   0.147   0.001      1346   1288     59   3.073  *
+ 114  decode/1     5.535   5.387   6.581   0.148   0.147   0.001      1346   1288     59   3.051  *
+ 115  decode/1     5.527   5.381   6.577   0.146   0.145   0.001      1346   1288     59   3.050  *
+ 116  decode/1     5.535   5.388   6.591   0.147   0.146   0.001      1346   1288     59   3.371  *
+ 117  decode/1     5.545   5.397   6.592   0.148   0.147   0.001      1346   1288     59   3.426  *
+ 118  decode/1     5.531   5.384   6.580   0.147   0.146   0.001      1346   1288     59   4.174  *
+ 119  decode/1     5.529   5.382   6.576   0.147   0.146   0.001      1346   1288     59   4.797  *
+ 120  decode/1     5.533   5.386   6.593   0.147   0.147   0.000      1346   1288     59   3.336  *
+ 121  decode/1     5.555   5.399   6.597   0.156   0.156   0.000      1346   1288     59   3.120  *
+ 122  decode/1     5.543   5.386   6.591   0.156   0.156   0.001      1346   1288     59   3.128  *
+ 123  decode/1     5.534   5.378   6.586   0.156   0.156  -0.000      1346   1288     59   3.061  *
+ 124  decode/1     5.538   5.383   6.575   0.155   0.157  -0.002      1346   1288     59   3.434  *
+ 125  decode/1     5.554   5.398   6.594   0.156   0.155   0.001      1346   1288     59   3.528  *
+ 126  decode/1     5.541   5.395   6.571   0.146   0.146   0.001      1346   1288     59   3.166  *
+ 127  decode/1     5.531   5.383   6.589   0.148   0.147   0.001      1346   1288     59   3.395  *
+ 128  decode/1     5.535   5.386   6.587   0.149   0.148   0.001      1346   1288     59   3.260  *
+ 129  decode/1     5.539   5.392   6.606   0.147   0.146   0.001      1346   1288     59   3.109  *
+ 130  decode/1     5.535   5.389   6.585   0.146   0.147  -0.001      1346   1288     59   3.037  *
+ 131  decode/1     5.546   5.390   6.594   0.155   0.155   0.001      1346   1288     59   4.055  *
+ 132  decode/1     5.537   5.390   6.594   0.148   0.147   0.001      1346   1288     59   4.958  *
+ 133  decode/1     5.546   5.400   6.601   0.146   0.145   0.001      1346   1288     59   3.151  *
+ 134  decode/1     5.535   5.387   6.590   0.147   0.147   0.001      1346   1288     59   3.099  *
+ 135  decode/1     5.532   5.384   6.596   0.148   0.147   0.001      1346   1288     59   3.148  *
+ 136  decode/1     5.544   5.388   6.591   0.155   0.155   0.000      1346   1288     59   3.079  *
+ 137  decode/1     5.560   5.405   6.595   0.155   0.155  -0.000      1346   1288     59   3.254  *
+ 138  decode/1     5.532   5.385   6.579   0.148   0.147   0.001      1346   1288     59   3.412  *
+ 139  decode/1     5.539   5.383   6.584   0.156   0.155   0.001      1346   1288     59   3.416  *
+ 140  decode/1     5.540   5.393   6.589   0.147   0.146   0.001      1346   1288     59   3.077  *
+ 141  decode/1     5.544   5.397   6.602   0.146   0.148  -0.002      1346   1288     59   3.059  *
+ 142  decode/1     5.537   5.381   6.581   0.156   0.155   0.001      1346   1288     59   3.160  *
+ 143  decode/1     5.533   5.385   6.586   0.148   0.148   0.001      1346   1288     59   3.472  *
+ 144  decode/1     5.536   5.389   6.593   0.148   0.147   0.001      1346   1288     59   4.048  *
+ 145  decode/1     5.549   5.401   6.602   0.148   0.148   0.001      1346   1288     59   4.598  *
+ 146  decode/1     5.542   5.384   6.585   0.157   0.159  -0.001      1346   1288     59   3.298  *
+ 147  decode/1     5.534   5.386   6.592   0.148   0.147   0.001      1346   1288     59   3.254  *
+ 148  decode/1     5.537   5.382   6.591   0.156   0.155   0.001      1346   1288     59   3.276  *
+ 149  decode/1     5.541   5.394   6.593   0.147   0.147   0.001      1346   1288     59   3.415  *
+ 150  decode/1     5.535   5.387   6.577   0.148   0.150  -0.001      1346   1288     59   3.348  *
+ 151  decode/1     5.532   5.385   6.585   0.147   0.146   0.001      1346   1288     59   3.285  *
+ 152  decode/1     5.531   5.383   6.587   0.148   0.147   0.001      1346   1288     59   3.253  *
+ 153  decode/1     5.553   5.404   6.614   0.148   0.148   0.001      1346   1288     59   3.326  *
+ 154  decode/1     5.540   5.386   6.591   0.154   0.154   0.001      1346   1288     59   3.100  *
+ 155  decode/1     5.535   5.389   6.592   0.147   0.146   0.001      1346   1288     59   3.097  *
+ 156  decode/1     5.535   5.381   6.590   0.155   0.154   0.001      1346   1288     59   3.234  *
+ 157  decode/1     5.549   5.394   6.604   0.155   0.155   0.001      1346   1288     59   4.616  *
+ 158  decode/1     5.529   5.382   6.599   0.147   0.146   0.001      1346   1288     59   4.933  *
+ 159  decode/1     5.540   5.385   6.587   0.154   0.154  -0.000      1346   1288     59   3.428  *
+ 160  decode/1     5.538   5.391   6.592   0.147   0.146   0.001      1346   1288     59   3.130  *
+ 161  decode/1     5.543   5.397   6.596   0.146   0.146   0.001      1346   1288     59   3.387  *
+ 162  decode/1     5.527   5.378   6.581   0.149   0.148   0.001      1346   1288     59   3.360  *
+ 163  decode/1     5.525   5.377   6.600   0.147   0.147   0.001      1346   1288     59   3.051  *
+ 164  decode/1     5.531   5.384   6.596   0.148   0.147   0.001      1346   1288     59   3.237  *
+ 165  decode/1     5.553   5.405   6.601   0.148   0.147   0.001      1346   1288     59   3.200  *
+ 166  decode/1     5.534   5.387   6.585   0.147   0.149  -0.002      1346   1288     59   3.194  *
+ 167  decode/1     5.543   5.388   6.596   0.156   0.155   0.001      1346   1288     59   3.417  *
+ 168  decode/1     5.531   5.382   6.569   0.149   0.148   0.001      1346   1288     59   3.665  *
+ 169  decode/1     5.539   5.392   6.595   0.147   0.147   0.001      1346   1288     59   3.651  *
+ 170  decode/1     5.540   5.385   6.585   0.155   0.155   0.001      1346   1288     59   4.307  *
+ 171  decode/1     5.531   5.381   6.582   0.150   0.150   0.001      1346   1288     59   4.817  *
+ 172  decode/1     5.538   5.382   6.594   0.156   0.157  -0.001      1346   1288     59   3.409  *
+ 173  decode/1     5.552   5.395   6.591   0.157   0.156   0.001      1346   1288     59   3.275  *
+ 174  decode/1     5.532   5.383   6.581   0.149   0.150  -0.001      1346   1288     59   3.172  *
+ 175  decode/1     5.545   5.391   6.594   0.154   0.153   0.001      1346   1288     59   3.331  *
+ 176  decode/1     5.534   5.386   6.582   0.148   0.149  -0.001      1346   1288     59   3.287  *
+ 177  decode/1     5.554   5.407   6.591   0.148   0.149  -0.001      1346   1288     59   3.060  *
+ 178  decode/1     5.541   5.385   6.594   0.156   0.155   0.001      1346   1288     59   3.086  *
+ 179  decode/1     5.542   5.386   6.587   0.156   0.155   0.001      1346   1288     59   3.484  *
+ 180  decode/1     5.527   5.379   6.591   0.147   0.147   0.001      1346   1288     59   3.443  *
+ 181  decode/1     5.540   5.393   6.606   0.146   0.146   0.001      1346   1288     59   3.133  *
+ 182  decode/1     5.543   5.388   6.577   0.155   0.157  -0.001      1346   1288     59   3.324  *
+ 183  decode/1     5.543   5.386   6.590   0.156   0.156   0.001      1346   1288     59   3.128  *
+ 184  decode/1     5.528   5.382   6.580   0.146   0.146  -0.000      1346   1288     59   4.069  *
+ 185  decode/1     5.558   5.402   6.614   0.156   0.155   0.001      1346   1288     59   4.692  *
+ 186  decode/1     5.533   5.385   6.593   0.147   0.147   0.000      1346   1288     59   3.433  *
+ 187  decode/1     5.541   5.386   6.587   0.155   0.154   0.001      1346   1288     59   3.443  *
+ 188  decode/1     5.534   5.388   6.588   0.146   0.148  -0.001      1346   1288     59   3.419  *
+ 189  decode/1     5.549   5.394   6.585   0.155   0.155  -0.000      1346   1288     59   3.448  *
+ 190  decode/1     5.536   5.381   6.590   0.155   0.154   0.001      1346   1288     59   3.365  *
+ 191  decode/1     5.543   5.388   6.587   0.155   0.154   0.001      1346   1288     59   3.138  *
+ 192  decode/1     5.530   5.384   6.590   0.146   0.146   0.001      1346   1288     59   3.216  *
+ 193  decode/1     5.555   5.400   6.598   0.155   0.154   0.001      1346   1288     59   3.318  *
+ 194  decode/1     5.531   5.383   6.585   0.148   0.148   0.001      1346   1288     59   3.058  *
+ 195  decode/1     5.531   5.384   6.592   0.148   0.147   0.001      1346   1288     59   3.073  *
+ 196  decode/1     5.528   5.382   6.586   0.146   0.145   0.001      1346   1288     59   3.211  *
+ 197  decode/1     5.550   5.395   6.598   0.155   0.157  -0.002      1346   1288     59   4.054  *
+ 198  decode/1     5.545   5.389   6.576   0.156   0.155   0.001      1346   1288     59   4.445  *
+ 199  decode/1         -   5.382   6.584       -   0.147       -      1346   1288     59   3.278   
+ 200  empty            -       -       -       -       -       -         0      0      0   0.073   
+ 201  empty            -       -       -       -       -       -         0      0      0   0.053   
+
+summary over the 196 selected steps (ms: mean / median / p10 / p90)
+  period (wall)                                          5.538 /   5.538 /   5.529 /   5.550   100.0% of period
+  busy (union of kernels)                                5.388 /   5.386 /   5.381 /   5.398    97.3% of period
+  sum of kernel durations                                6.590 /   6.590 /   6.578 /   6.601   119.0% of period
+  idle = period - busy                                   0.151 /   0.148 /   0.147 /   0.156     2.7% of period
+    intra-step gaps                                      0.150 /   0.148 /   0.146 /   0.156     2.7% of period
+    tail: last kernel end -> next step's first kernel    0.000 /   0.001 /  -0.001 /   0.001     0.0% of period
+  host: execute_ annotation                              3.421 /   3.275 /   3.035 /   4.174    61.8% of period
+  host period (annotation start to next)                 5.534 /   5.538 /   5.506 /   5.568    99.9% of period
+  GPU activities (launches) per step                      1346.0
+    replayed from a CUDA graph                            1288.0
+    memcpy/memset                                           27.0
+  host launch calls per step (a graph replay is one)        59.0
+    of which cudaGraphLaunch                                 1.0
+  steps/s = 180.6; tok/s = steps/s x tokens per step (profile_step.py prints that)
+
+kernels by total time, per step over 196 steps (names without template arguments)
+kernel                                                            calls/step  mean us  max us  ms/step  % period  % busy  cum %  graph %
+----------------------------------------------------------------  ----------  -------  ------  -------  --------  ------  -----  -------
+marlin::Marlin                                                          81.0     18.9     345    1.531      27.6    28.4   27.6       99
+internal::gemvx::kernel<int>                                           191.0      5.7      50    1.081      19.5    20.1   47.2      100
+marlin_moe_wna16::Marlin                                                80.0     12.0      16    0.958      17.3    17.8   64.5      100
+cutlass::Kernel2<cutlass_80_wmma_tensorop_s161616gemm_bf16_16x1~        81.0      7.5       9    0.608      11.0    11.3   75.4      100
+cublasLt::splitKreduce_kernel                                          121.0      4.8      15    0.576      10.4    10.7   85.8      100
+cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_s161616gemm_bf16~        81.0      6.8       8    0.551      10.0    10.2   95.8      100
+fused_recurrent_gated_delta_rule_packed_decode_kernel                   30.0      5.1       6    0.153       2.8     2.8   98.6      100
+vllm::moe::moe_align_block_size_kernel                                  40.0      3.7       6    0.148       2.7     2.7  101.2      100
+_hc_combine_norm_kernel                                                 79.0      1.6       2    0.129       2.3     2.4  103.6      100
+vllm::act_and_mul_kernel                                                80.0      1.6       2    0.125       2.3     2.3  105.8      100
+_hc_gate_mix_kernel                                                     81.0      1.1       1    0.091       1.6     1.7  107.5      100
+vllm::moe::topkGating                                                   40.0      2.2       5    0.086       1.6     1.6  109.0      100
+_hc_silu_kernel                                                         81.0      0.9       1    0.071       1.3     1.3  110.3      100
+vllm::moe::count_and_sort_expert_tokens_kernel                          40.0      1.7       3    0.069       1.3     1.3  111.5      100
+vllm::moe::moe_sum_vec_kernel                                           40.0      1.5       2    0.059       1.1     1.1  112.6      100
+_causal_conv1d_update_kernel                                            30.0      1.6       2    0.048       0.9     0.9  113.5      100
+flashinfer::qsa_sparse_paged::SparsePagedAttentionKernel                10.0      4.1       5    0.041       0.7     0.8  114.2      100
+layer_norm_fwd_kernel                                                   30.0      1.3       1    0.038       0.7     0.7  114.9      100
+_qsa_prepare_kernel                                                     10.0      2.4       3    0.024       0.4     0.4  115.3      100
+_qsa_mqa_paged_uniform_kernel                                           10.0      2.1       3    0.021       0.4     0.4  115.7      100
+flashinfer::qsa_sparse_paged::MergeKernel                               10.0      2.0       2    0.020       0.4     0.4  116.1      100
+vllm::persistent::persistent_topk_kernel                                10.0      1.8       2    0.018       0.3     0.3  116.4      100
+_gumbel_sample_kernel                                                    1.0     17.6      20    0.018       0.3     0.3  116.7        0
+at::native::index_elementwise_kernel                                     5.0      2.7       3    0.013       0.2     0.2  116.9        0
+_expand_qsa_indices_kernel                                              10.0      1.3       1    0.013       0.2     0.2  117.2      100
+[gpu_memcpy] Memcpy DtoD (Device -> Device)                             13.0      1.0       1    0.012       0.2     0.2  117.4        0
+[gpu_memset] Memset (Device)                                            10.0      1.1       1    0.011       0.2     0.2  117.6      100
+at::native::vectorized_elementwise_kernel                               10.0      0.9       1    0.009       0.2     0.2  117.8       10
+at::native::elementwise_kernel                                           5.0      1.3       2    0.007       0.1     0.1  117.9       20
+at::native::unrolled_elementwise_kernel                                  4.0      1.4       2    0.006       0.1     0.1  118.0       25
+  ... 27 more names, 0.056 ms/step together (--top)
+  GPU time by stream: stream 7: 4.218 ms/step, stream 3958: 2.305 ms/step, stream 3959: 0.066 ms/step, stream 13: 0.002 ms/step
+
+idle time by gap size (GPU has no kernel running), per step; tail gaps included
+gap      count/step  ms/step  % period
+-------  ----------  -------  --------
+0-1 us        935.9    0.112       2.0
+1-2 us          3.4    0.005       0.1
+2-5 us         10.7    0.027       0.5
+5-10 us         1.0    0.007       0.1
+
+gaps by the kernels around them, per step (host event named for gaps >= 20 us)
+after kernel                      before kernel                     n/step  mean us  max us  ms/step  % period  host during the gap
+--------------------------------  --------------------------------  ------  -------  ------  -------  --------  -------------------
+[gpu_memset] Memset (Device)      vllm::persistent::persistent_to~    10.0      2.5       3    0.025       0.4                     
+vllm::moe::moe_sum_vec_kernel     _hc_combine_norm_kernel             39.0      0.4       1    0.015       0.3                     
+marlin::Marlin                    _causal_conv1d_update_kernel        30.0      0.4       1    0.011       0.2                     
+_qsa_mqa_paged_uniform_kernel     [gpu_memset] Memset (Device)        10.0      0.8       1    0.008       0.1                     
+at::native::vectorized_elementw~  [gpu_memcpy] Memcpy HtoD (Pinne~     2.0      2.9       8    0.006       0.1                     
+[gpu_memcpy] Memcpy HtoD (Pinne~  _prepare_pos_seq_lens_kernel         1.0      5.5       9    0.006       0.1                     
+_hc_silu_kernel                   cutlass::Kernel2<cutlass_80_wmm~    81.0      0.1       0    0.004       0.1                     
+cublasLt::splitKreduce_kernel     _hc_silu_kernel                     81.0      0.1       0    0.004       0.1                     
+cutlass::Kernel2<cutlass_80_wmm~  _hc_gate_mix_kernel                 81.0      0.1       0    0.004       0.1                     
+_hc_combine_norm_kernel           cutlass::Kernel2<cutlass_80_wmm~    79.0      0.1       0    0.004       0.1                     
+cutlass::Kernel2<cutlass_80_wmm~  cublasLt::splitKreduce_kernel       81.0      0.0       0    0.004       0.1                     
+_hc_gate_mix_kernel               internal::gemvx::kernel<int>        70.0      0.1       0    0.004       0.1                     
+[gpu_memcpy] Memcpy DtoD (Devic~  [gpu_memcpy] Memcpy DtoD (Devic~     6.0      0.6       1    0.004       0.1                     
+marlin_moe_wna16::Marlin          vllm::act_and_mul_kernel            39.4      0.1       0    0.002       0.0                     
+marlin::Marlin                    _hc_combine_norm_kernel             40.0      0.1       0    0.002       0.0                     
+vllm::act_and_mul_kernel          marlin_moe_wna16::Marlin            39.8      0.1       0    0.002       0.0                     
+marlin_moe_wna16::Marlin          vllm::moe::moe_sum_vec_kernel       40.0      0.1       0    0.002       0.0                     
+fused_recurrent_gated_delta_rul~  layer_norm_fwd_kernel               30.0      0.1       0    0.002       0.0                     
+_expand_qsa_indices_kernel        flashinfer::qsa_sparse_paged::S~    10.0      0.2       0    0.002       0.0                     
+_causal_conv1d_update_kernel      fused_recurrent_gated_delta_rul~    30.0      0.1       0    0.002       0.0                     
+  ... 73 more pairs, 0.039 ms/step together (--top-gaps)
+
+CUDA API calls on the host, per step (by host window: annotation start to the next)
+call                                   calls/step  mean us  ms/step
+-------------------------------------  ----------  -------  -------
+cuda_runtime:cudaEventSynchronize             1.0   1108.6    1.109
+cuda_runtime:cudaGraphLaunch                  1.0   1095.0    1.095
+cuda_runtime:cudaLaunchKernel                24.0      4.8    0.114
+cuda_runtime:cudaMemcpyAsync                 17.0      6.3    0.107
+cuda_driver:cuLaunchKernelEx                 17.0      3.9    0.066
+cuda_runtime:cudaEventQuery                   8.9      1.0    0.009
+cuda_runtime:cudaPointerGetAttributes         2.0      2.8    0.006
+cuda_runtime:cudaEventRecordWithFlags         4.0      0.9    0.004
+cuda_runtime:cudaStreamIsCapturing            8.0      0.4    0.003
+cuda_runtime:cudaFuncSetAttribute             1.0      2.8    0.003
+cuda_runtime:cudaEventRecord                  2.0      1.3    0.003
+cuda_runtime:cudaDeviceGetAttribute           4.0      0.5    0.002
+cuda_runtime:cudaStreamWaitEvent              1.0      1.6    0.002
+cuda_runtime:cudaHostAlloc                    0.0     31.6    0.000
+  A long cudaStreamSynchronize / cudaEventSynchronize / cudaMemcpy is the host waiting for the GPU, not host work.
+
+1288 of 1346 GPU activities per step were replayed from CUDA graphs.
+CUDA graphs. A replayed graph is one host call (cudaGraphLaunch); the kernels in it have no aten/Python
+parent in the trace, only the graph launch. So for replayed kernels this report can say which kernel ran,
+when, for how long, and what gap separated it from its neighbours, but not:
+  - which module or layer launched it (no Python stack, no cpu_op): identical kernels from 81 layers are one
+    name. Order within the step and `graph node id` (when Kineto writes it) are the only handles. To map a
+    kernel to a layer, take a second trace with the graphs off (--compilation-config.cudagraph_mode=NONE),
+    where every kernel has its cpu_op parent, and match by position in the step. That second trace is for
+    names only: its timings are host-driven and say nothing about the replayed step.
+  - why a gap between two replayed kernels exists. The host is not involved inside a replay, so an
+    intra-graph gap is launch latency of the graph executor, a dependency edge, or a stream switch, not
+    Python. The trace shows the gap, never its cause.
+  - the true size of small gaps and of very short kernels. Kernel start/end come from CUPTI, which adds
+    per-kernel bookkeeping; gaps of a few microseconds are at the resolution of the measurement, and CUPTI
+    is known to slow graph replays down. Compare profile_step.py's profiled and unprofiled tok/s before
+    reading absolute numbers; shares are more robust than totals.
+  - weight traffic versus arithmetic inside a kernel: a kernel is one interval.
+
+wrote ./traces/nospec_dp0_pp0_tp0_dcp0_ep0_rank0.1796394314889001257.steps.json

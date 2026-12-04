@@ -1,0 +1,115 @@
+# [q4fast] dflash2-cost-knobs: speculative_config.quantization_config quantizes named layers of a draft model
+# Why: the DFlash2 drafter for Qwen4 is 0.79 GB of BF16 and its transformer
+# layers are read once per draft step. Nothing could quantize part of it at
+# load time. The target's --quantization-config never reaches a draft model:
+# DraftModelSpeculatorConfig.configure builds the draft ModelConfig with
+# `quantization` only. And speculative_config.quantization takes a shorthand
+# ("nvfp4_weight_only"), which quantizes every linear layer of the draft: the
+# 2 MB convolution kernel projections and the 8-10 MB attention projections
+# are below the size where the 4-bit kernel gains on this GPU (its floor is
+# 7-10 us per call), and a quantized qkv_proj makes the context K/V step run
+# five full QKV projections instead of one fused 5 MB GEMM
+# (DFlashQwen3Model._build_context_kv_buffers keeps the fused weight only when
+# every qkv_proj is unquantized).
+# What: SpeculativeConfig.quantization_config, a dict in the schema of
+# --quantization-config. configure() resolves it as EngineArgs does for the
+# target and hands it to the draft ModelConfig. A draft checkpoint without
+# quantization metadata then gets quantization "online" (one re-run of
+# configure); a quantized checkpoint keeps its method and composes the config.
+# The field is in ignored compile factors, next to `quantization`. Unset:
+# nothing changes.
+# Draft layers are built with names that continue the target's numbering
+# (model.layers.40..44 for the 5-layer draft of a 40-layer target), so targets
+# write the index as \d+.
+# How checked (CPU only, vllm/vllm-openai:qwen4 with this tree mounted, a
+# platform object that reports sm_89; nothing here has run on a GPU):
+# - engine config for Qwen4-35B-A3B-FP8 + the DFlash2 draft: without the field
+#   the draft config is as before (quantization None; MTP-2 unchanged, 'fp8');
+#   with targets for mlp.(gate_up_proj|down_proj) and fc the draft config is
+#   "online" with those targets; with the shorthand plus {"ignore": [...]} the
+#   two merge; an unknown format name and targets together with linear are
+#   refused with the --quantization-config messages; MTP-2 with the field keeps
+#   'fp8' and carries the targets.
+# - DFlash2Qwen3ForCausalLM constructed (no weights): 5 x mlp.gate_up_proj,
+#   5 x mlp.down_proj and fc get Nvfp4WeightOnlyOnlineLinearMethod; qkv_proj,
+#   o_proj, both kernel_projection layers, the selector's hidden_projection and
+#   embed_tokens stay unquantized. Without the field all are unquantized.
+# - Not checked: that the quantized draft loads, compiles and captures on the
+#   GPU, and what it does to acceptance and step time.
+#
+# Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
+#   patch -p1 --fuzz 0 -d <site-packages>
+# The files it changes are part of vLLM (Apache-2.0); this patch is offered under the same licence.
+diff --git a/vllm/config/speculative.py b/vllm/config/speculative.py
+index aa40e10..eac2f8c 100644
+--- a/vllm/config/speculative.py
++++ b/vllm/config/speculative.py
+@@ -500,6 +500,20 @@ class SpeculativeConfig:
+     """Quantization method that was used to quantize the draft model weights.
+     If `None`, we assume the model weights are not quantized. Note that it only
+     takes effect when using the draft model-based speculative method."""
++    quantization_config: dict[str, Any] | None = None
++    """Online quantization of the draft model's own layers at load time, in the
++    schema of `--quantization-config` (`targets`, or `linear`/`moe`/`ignore`).
++    The target's `--quantization-config` never reaches a draft model, and a
++    `quantization` shorthand quantizes every linear layer of it; `targets`
++    names the layers, e.g. only the matrices large enough to gain from a 4-bit
++    kernel. A target is matched against the name the draft layer is built
++    with: drafters that read target hidden states number their layers after
++    the target's (`model.layers.40.mlp.down_proj` is the first layer of a
++    draft for a 40-layer target), so write the index as `\\d+`. An lm_head or
++    embedding shared with the target is not a draft layer and keeps the
++    target's format. For a draft checkpoint without quantization metadata an
++    unset `quantization` becomes "online"; a quantized one keeps its method
++    and composes this config with it."""
+     moe_backend: MoEBackend | None = None
+     """MoE backend to use for the draft model. When `None`, the draft model
+     inherits the target model's `--moe-backend` setting. Useful when the
+@@ -728,6 +742,7 @@ class SpeculativeConfig:
+             "draft_tensor_parallel_size",
+             "tensor_parallel_size",
+             "quantization",
++            "quantization_config",
+             "moe_backend",
+             "attention_backend",
+             "kv_cache_dtype",
+diff --git a/vllm/v1/worker/gpu/spec_decode/speculator_config.py b/vllm/v1/worker/gpu/spec_decode/speculator_config.py
+index 1a0ee9e..3486ba4 100644
+--- a/vllm/v1/worker/gpu/spec_decode/speculator_config.py
++++ b/vllm/v1/worker/gpu/spec_decode/speculator_config.py
+@@ -237,6 +237,14 @@ class DraftModelSpeculatorConfig(SpeculatorConfig):
+ 
+         target = spec.target_model_config
+         draft_hf_overrides = cls.draft_hf_overrides(spec)
++        draft_quantization_config = None
++        if spec.quantization_config is not None:
++            from vllm.config.quantization import resolve_quantization_config
++
++            # As EngineArgs does for the target: ModelConfig takes resolved args.
++            draft_quantization_config = resolve_quantization_config(
++                spec.quantization, spec.quantization_config
++            )
+         spec.draft_model_config = ModelConfig(
+             model=spec.model,
+             runner="draft",
+@@ -253,11 +261,20 @@ class DraftModelSpeculatorConfig(SpeculatorConfig):
+             max_model_len=spec.max_model_len,  # type: ignore[arg-type]
+             spec_target_max_model_len=target.max_model_len,
+             quantization=spec.quantization,
++            quantization_config=draft_quantization_config,
+             enforce_eager=target.enforce_eager,
+             max_logprobs=target.max_logprobs,
+             hf_overrides=draft_hf_overrides,
+             config_format=target.config_format,
+         )
++        if (
++            draft_quantization_config is not None
++            and spec.draft_model_config.quantization is None
++        ):
++            # A checkpoint without quantization metadata reads the args only
++            # as "online"; a quantized one keeps its method and composes them.
++            spec.quantization = "online"
++            return cls.configure(spec)
+ 
+         config_cls = _resolve_checkpoint_config_class(spec, cls)
+         if spec.method is None:

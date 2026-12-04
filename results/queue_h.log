@@ -1,0 +1,102 @@
+== hc cold bench 14:22:15
+   exit 1
+  File "/usr/local/lib/python3.14/dist-packages/vllm/config/__init__.py", line 6, in <module>
+    from vllm.config.cache import CacheConfig
+  File "/usr/local/lib/python3.14/dist-packages/vllm/config/cache.py", line 14, in <module>
+    from vllm.utils.torch_utils import (
+        STR_DTYPE_TO_TORCH_DTYPE,
+    )
+  File "/usr/local/lib/python3.14/dist-packages/vllm/utils/torch_utils.py", line 1061, in <module>
+    PIN_MEMORY = is_pin_memory_available()
+  File "/usr/local/lib/python3.14/dist-packages/vllm/utils/platform_utils.py", line 45, in is_pin_memory_available
+    from vllm.platforms import current_platform
+  File "/usr/local/lib/python3.14/dist-packages/vllm/platforms/__init__.py", line 318, in __getattr__
+    _current_platform = resolve_obj_by_qualname(platform_cls_qualname)()
+                        ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/dist-packages/vllm/utils/import_utils.py", line 122, in resolve_obj_by_qualname
+    module = importlib.import_module(module_name)
+  File "/usr/lib/python3.14/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/dist-packages/vllm/platforms/cuda.py", line 23, in <module>
+    import vllm._C_stable_libtorch  # noqa
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'vllm._C_stable_libtorch'
+== profile 14:22:19
+   exit 0
+# 2026-12-04 14:25:09 http://127.0.0.1:18040 model=Qwen/Qwen4-35B-A3B T=0 max_tokens=200 thinking=default prompt="Explain how a modern SSD's flash translation layer"...
+warm 1       186.4 tok/s | TPOT 5.364 ms | tok/step=- | tokens=200 prompt=59 finish=length TTFT=35 ms
+warm 2       186.4 tok/s | TPOT 5.364 ms | tok/step=- | tokens=200 prompt=59 finish=length TTFT=31 ms
+profiled     181.0 tok/s | TPOT 5.526 ms | tok/step=- | tokens=200 prompt=59 finish=length TTFT=42 ms
+profiler cost: x1.03 on TPOT (186.4 -> 181.0 tok/s); /stop_profile took 11.7 s
+trace: ./traces/nospec_dp0_pp0_tp0_dcp0_ep0_rank0.1796394314889001257.pt.trace.json.gz  (17.5 MB)
+# trace ./traces/nospec_dp0_pp0_tp0_dcp0_ep0_rank0.1796394314889001257.pt.trace.json.gz
+# vllm_version=0.1.dev26393+gf247de72b  cuda_runtime_version=13020  cuda_driver_version=13040  cupti_version=130201  gpu=NVIDIA RTX 6000 Ada Generation
+# events by category: cpu_op=119614, cuda_driver=3680, cuda_runtime=15013, gpu_memcpy=3427, gpu_memset=2001, gpu_user_annotation=641, kernel=264156, overhead=34, trace=1,
+engine steps found: 202   GPU activities: 269584  (given to a step by launch call: 269584, by start time: 0, before the first step: 0)
+
+step kinds (annotation name: count, mean period ms, mean launches)
+  prefill execute_context_1(59)_generation_0(0)                                  x1     33.403    1730.0
+  decode  execute_context_0(0)_generation_1(1)                                   x199    5.549    1346.0
+  empty   execute_context_0(0)_generation_0(0)                                   x2        nan       0.0
+
+per step (ms). * = in the tables below (196 steps: decode followed by decode, first 2 skipped)
+step  kind/tok    period    busy  sumdur    idle   intra    tail  launches  graph  calls    host   
+----  ----------  ------  ------  ------  ------  ------  ------  --------  -----  -----  ------  -
+   0  prefill/59  33.403  15.874  18.480  17.529  17.175   0.354      1730   1255    519  33.677   
+   1  decode/1     7.602   5.392   6.598   2.210   2.209   0.001      1346   1288     59   3.372   
+   2  decode/1     5.541   5.392   6.591   0.149   0.148   0.001      1346   1288     59   3.556   
+   3  decode/1     5.542   5.387   6.592   0.156   0.156  -0.000      1346   1288     59   3.336  *
+   4  decode/1     5.529   5.381   6.591   0.149   0.148   0.001      1346   1288     59   3.408  *
+   5  decode/1     5.539   5.392   6.596   0.147   0.147   0.000      1346   1288     59   3.638  *
+   6  decode/1     5.536   5.388   6.572   0.148   0.148  -0.000      1346   1288     59   3.472  *
+   7  decode/1     5.539   5.382   6.578   0.157   0.156   0.001      1346   1288     59   3.429  *
+   8  decode/1     5.532   5.384   6.573   0.148   0.149  -0.001      1346   1288     59   3.506  *
+   9  decode/1     5.557   5.399   6.607   0.158   0.158   0.001      1346   1288     59   3.469  *
+  10  decode/1     5.535   5.386   6.598   0.149   0.148   0.001      1346   1288     59   3.264  *
+  11  decode/1     5.530   5.381   6.588   0.149   0.149   0.001      1346   1288     59   3.111  *
+  12  decode/1     5.525   5.378   6.586   0.148   0.147   0.001      1346   1288     59   4.338  *
+  13  decode/1     5.550   5.394   6.608   0.156   0.155   0.001      1346   1288     59   3.870  *
+  14  decode/1     5.537   5.380   6.576   0.157   0.156   0.001      1346   1288     59   3.855  *
+  15  decode/1     5.526   5.377   6.578   0.148   0.148   0.001      1346   1288     59   3.060  *
+  16  decode/1     5.535   5.380   6.586   0.155   0.155   0.001      1346   1288     59   3.098  *
+  17  decode/1     5.533   5.387   6.585   0.146   0.148  -0.002      1346   1288     59   3.411  *
+  18  decode/1     5.548   5.391   6.583   0.157   0.159  -0.002      1346   1288     59   3.270  *
+  19  decode/1     5.531   5.383   6.590   0.148   0.149  -0.001      1346   1288     59   3.027  *
+  20  decode/1     5.531   5.384   6.582   0.147   0.147   0.000      1346   1288     59   3.033  *
+  21  decode/1     5.555   5.399   6.587   0.156   0.155   0.001      1346   1288     59   3.053  *
+  22  decode/1     5.532   5.383   6.589   0.149   0.148   0.001      1346   1288     59   3.231  *
+  23  decode/1     5.529   5.382   6.594   0.147   0.146   0.001      1346   1288     59   3.247  *
+  24  decode/1     5.543   5.387   6.590   0.156   0.156   0.001      1346   1288     59   3.023  *
+  25  decode/1     5.542   5.395   6.590   0.147   0.147  -0.000      1346   1288     59   4.252  *
+  26  decode/1     5.531   5.383   6.586   0.147   0.148  -0.000      1346   1288     59   4.827  *
+  27  decode/1     5.538   5.382   6.578   0.156   0.156   0.000      1346   1288     59   3.686  *
+  28  decode/1     5.529   5.382   6.589   0.147   0.146   0.001      1346   1288     59   3.293  *
+  29  decode/1     5.539   5.384   6.595   0.155   0.156  -0.001      1346   1288     59   3.037  *
+  30  decode/1     5.541   5.383   6.572   0.157   0.157   0.001      1346   1288     59   3.133  *
+  31  decode/1     5.545   5.391   6.584   0.154   0.154   0.001      1346   1288     59   3.222  *
+  32  decode/1     5.533   5.387   6.584   0.146   0.145   0.001      1346   1288     59   3.063  *
+  33  decode/1     5.539   5.393   6.602   0.146   0.146  -0.000      1346   1288     59   3.029  *
+  34  decode/1     5.542   5.386   6.587   0.156   0.156   0.001      1346   1288     59   3.014  *
+  35  decode/1     5.535   5.387   6.590   0.148   0.148   0.001      1346   1288     59   3.024  *
+  36  decode/1     5.529   5.381   6.584   0.147   0.147   0.001      1346   1288     59   3.006  *
+  37  decode/1     5.543   5.395   6.604   0.148   0.147   0.001      1346   1288     59   3.316  *
+  38  decode/1     5.539   5.385   6.581   0.154   0.155  -0.001      1346   1288     59   4.429  *
+  39  decode/1     5.532   5.384   6.590   0.148   0.147   0.001      1346   1288     59   4.606  *
+  40  decode/1     5.534   5.381   6.586   0.154   0.153   0.000      1346   1288     59   3.092  *
+  41  decode/1     5.546   5.399   6.594   0.147   0.146   0.001      1346   1288     59   3.067  *
+  42  decode/1     5.537   5.390   6.603   0.147   0.147   0.000      1346   1288     59   3.030  *
+  43  decode/1     5.539   5.383   6.590   0.156   0.157  -0.000      1346   1288     59   3.051  *
+  44  decode/1     5.532   5.385   6.592   0.147   0.147   0.001      1346   1288     59   3.335  *
+  45  decode/1     5.539   5.391   6.598   0.148   0.148  -0.000      1346   1288     59   3.510  *
+  46  decode/1     5.539   5.383   6.588   0.155   0.155   0.001      1346   1288     59   3.276  *
+  47  decode/1     5.525   5.379   6.579   0.147   0.146   0.001      1346   1288     59   3.067  *
+  48  decode/1     5.534   5.387   6.574   0.147   0.146   0.001      1346   1288     59   3.352  *
+  49  decode/1     5.542   5.395   6.598   0.147   0.147   0.001      1346   1288     59   3.436  *
+  50  decode/1     5.530   5.381   6.590   0.149   0.148   0.001      1346   1288     59   3.021  *
+== h03-dflash2-draft4bit-head-gptq 14:25:34
+   exit 0 ROW C1 T=default thinking=default max_tokens=1024 | e2e=307.8 tok/s | decode(C/meanTPOT)=315.3 | per-stream 238.5-432.8 | tok/step=2.87 | meanTTFT=41  ROW C1 T=0 thinking=default max_tokens=1024 | e2e=321.4 tok/s | decode(C/meanTPOT)=326.4 | per-stream 236.3-487.1 | tok/step=2.96 | meanTTFT=37 ms | t 
+  linear    |    80 | MarlinNvFp4LinearKernel               | language_model.model.layers.[0-38 (30)].linear_attn.{in_proj_qkvz,out_proj}, language_mo
+Backends selected for DFlash2Qwen3ForCausalLM (/models/Qwen4-35B-A3B-Dflash2):
+  linear    |    11 | MarlinNvFp4LinearKernel        | model.layers.[0-4].mlp.{gate_up_proj,down_proj}, model.fc
+queue H done 14:29:45
