@@ -68,7 +68,9 @@ curl http://127.0.0.1:18040/v1/chat/completions -H 'Content-Type: application/js
 scripts/serve_recipe.sh recipes/fast-4bit.env stop
 ```
 
-The server speaks the OpenAI API and is published on localhost only. It keeps compiled kernels in a
+The server speaks the OpenAI API and is published on localhost only. Requests may carry any OpenAI
+`reasoning_effort`: `medium` (the default of many clients) becomes `high`, Qwen4's own default, and `minimal`,
+`max` and `none` become `low`, `xhigh` and `off`; without that mapping the server answers them with a 400. It keeps compiled kernels in a
 `cache/` directory next to `models/` (set `CACHE_DIR` to move it); the container writes there as root.
 
 The two fastest recipes and the two 24 GB recipes need the patched image and the calibrated head:

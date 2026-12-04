@@ -6,6 +6,9 @@
 #   IMAGE=qwen4-fast:dev scripts/serve_vllm.sh   # the patched image (docker build -t qwen4-fast:dev .)
 #   scripts/serve_vllm.sh stop | logs | status
 #
+# OpenAI clients send reasoning_effort medium/minimal/max/none; Qwen4's chat template knows only xhigh/high/low/off
+# and the server rejects anything else with a 400 before the model runs. --reasoning-effort-map rewrites them;
+# medium -> high is what the template uses when no effort is given.
 # One GPU runs one server: starting replaces a server this script started before (container $NAME).
 # The port is published on loopback only. Docker publishes past the host firewall, so 0.0.0.0 would
 # put an unauthenticated server on the network.
@@ -79,6 +82,7 @@ docker run -d --name "$NAME" --gpus all --ipc=host --ulimit memlock=-1:-1 \
   --trust-remote-code --enable-prefix-caching --max-model-len "$MAX_LEN" --disable-flashinfer-autotune \
   --kv-cache-dtype "$KV_DTYPE" --attention-config.indexer_kv_dtype "$INDEXER_KV_DTYPE" \
   --enable-auto-tool-choice --tool-call-parser qwen4 --reasoning-parser qwen4 \
+  --reasoning-effort-map '{"medium":"high","minimal":"low","max":"xhigh","none":"off"}' \
   "${UTIL_ARGS[@]}" "${SPEC_ARGS[@]}" "${QUANT_ARGS[@]}" $EXTRA_ARGS >/dev/null
 
 echo "started $NAME ($IMAGE, $MODEL, SPEC=$SPEC); waiting for :$PORT (up to ${WAIT_S}s)"
