@@ -1,0 +1,24 @@
+# [q4fast] qwen4-lm-head-quant: pass the quant config to the Qwen4 lm_head
+#
+# Applies to the vllm package of vllm/vllm-openai:qwen4 (vLLM 0.1.dev26393+gf247de72b) with
+#   patch -p1 --fuzz 0 -d <site-packages>
+# The files it changes are part of vLLM (Apache-2.0); this patch is offered under the same licence.
+diff --git a/vllm/models/qwen4_exp/nvidia/model.py b/vllm/models/qwen4_exp/nvidia/model.py
+index 4ce88b1..df146e2 100644
+--- a/vllm/models/qwen4_exp/nvidia/model.py
++++ b/vllm/models/qwen4_exp/nvidia/model.py
+@@ -846,9 +846,14 @@ class Qwen4ExpForCausalLM(
+         )
+         self.lm_head: ParallelLMHead | PPMissingLayer
+         if get_pp_group().is_last_rank:
++            # The quant config lets a `quantization_config.targets` pattern that
++            # names the lm_head quantize it at load time (online int4). The
++            # checkpoint configs list lm_head as unconverted, so without such a
++            # target it stays the unquantized head it was.
+             self.lm_head = ParallelLMHead(
+                 config.vocab_size,
+                 config.hidden_size,
++                quant_config=self.quant_config,
+                 prefix=maybe_prefix(prefix, "lm_head"),
+             )
+         else:

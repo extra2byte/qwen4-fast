@@ -1,0 +1,3 @@
+PPL en=11.084 code=4.720 all=7.1948 (22628 tokens)
+GSM8K 98.5% of 200 (mean 181 tokens)
+wrote results/stock-fp8-mtp3-ctx32k/quality_stock-fp8-mtp3-ctx32k.json in 99s

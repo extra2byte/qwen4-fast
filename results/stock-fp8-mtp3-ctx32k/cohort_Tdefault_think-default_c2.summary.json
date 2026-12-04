@@ -1,0 +1,29 @@
+{
+ "label": "stock-fp8-mtp3-ctx32k",
+ "model": "Qwen/Qwen4-35B-A3B",
+ "url_path": "/v1/chat/completions",
+ "temperature": "default",
+ "thinking": "default",
+ "max_tokens": 1024,
+ "time": "2026-12-04T11:30:58+0000",
+ "c": 2,
+ "n": 8,
+ "wall_s": 35.05188644491136,
+ "tokens": 7652,
+ "e2e_tps": 218.3049409345235,
+ "mean_tpot_ms": 8.46836661455636,
+ "median_tpot_ms": 8.42119397764856,
+ "decode_tps": 236.17305332083524,
+ "stream_tps_min": 97.79570507140821,
+ "stream_tps_max": 140.46132685626895,
+ "mean_ttft_ms": 66.54376455117017,
+ "tok_per_step": 2.1455820476858345,
+ "draft_accept_rate": 0.38186068256194483,
+ "finish": [
+  "length",
+  "stop"
+ ],
+ "counted": [
+  "usage"
+ ]
+}

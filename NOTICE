@@ -1,0 +1,8 @@
+qwen4-fast
+Apache License 2.0
+
+This project ports the approach of HyperQwen (https://github.com/syv-ai/HyperQwen, Apache-2.0) to
+Qwen4-35B-A3B. bench/prompts_real.jsonl and the cohort and quality protocols come from that project.
+
+patches/ modifies vLLM (https://github.com/vllm-project/vllm, Apache-2.0); each patch is offered under
+the same licence.

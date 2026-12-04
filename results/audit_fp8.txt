@@ -1,0 +1,31 @@
+group  role                 kind     dtype                params      GiB   step MB
+mtp    MTP fc               dense    BF16                 0.008B     0.02      16.8
+mtp    MoE router           dense    BF16                 0.001B     0.00       1.0
+mtp    QSA indexer          dense    BF16                 0.001B     0.00       2.6
+mtp    QSA projections      dense    BF16                 0.027B     0.05      54.5
+mtp    hyper-connections    dense    BF16                 0.013B     0.02      25.3
+mtp    norms and scalars    small    BF16                 0.000B     0.00       0.0
+mtp    routed experts       routed   F32 scales           0.000B     0.00       0.0
+mtp    routed experts       routed   F8_E4M3              0.805B     0.75      25.2
+mtp    shared expert        dense    BF16                 0.003B     0.01       6.3
+trunk  GDN projections      dense    BF16                 1.012B     1.88    2023.1
+trunk  MoE router           dense    BF16                 0.021B     0.04      41.9
+trunk  PLE projections      dense    BF16                 0.021B     0.04      42.1
+trunk  QSA indexer          dense    BF16                 0.013B     0.02      26.2
+trunk  QSA projections      dense    BF16                 0.273B     0.51     545.3
+trunk  embed_tokens         gather   BF16                 0.509B     0.95       0.0
+trunk  hyper-connections    dense    BF16                 0.343B     0.64     686.0
+trunk  lm_head              dense    BF16                 0.509B     0.95    1017.1
+trunk  n-gram table         gather   BF16 scales          0.000B     0.00       0.0
+trunk  n-gram table         gather   F8_E4M3             20.480B    19.07       0.0
+trunk  n-gram table         gather   I64                  0.000B     0.00       0.0
+trunk  norms and scalars    small    BF16                 0.000B     0.00       0.2
+trunk  routed experts       routed   F32 scales           0.002B     0.01       0.2
+trunk  routed experts       routed   F8_E4M3             32.212B    30.00    1006.6
+trunk  shared expert        dense    BF16                 0.126B     0.23     251.7
+vision vision tower         offstep  BF16                 0.447B     0.83       0.0
+
+trunk: one pass reads 5.64 GB  (8-bit 1.01 GB, BF16/F32 4.63 GB, other 0.00 GB)
+mtp: one pass reads 0.13 GB  (8-bit 0.03 GB, BF16/F32 0.11 GB, other 0.00 GB)
+
+A verify step is one trunk pass. Each MTP draft token is one mtp pass plus one lm_head pass (the head is shared); a draft vocabulary shrinks that second term.

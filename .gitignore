@@ -1,0 +1,7 @@
+bench/quality-data/
+bench/results/
+__pycache__/
+*.pyc
+.env
+models/
+results/*.run.log
